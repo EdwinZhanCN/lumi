@@ -1,0 +1,43 @@
+schema_version = 1
+model_id = "bioclip-2"
+default_dataset = "TreeOfLife200MCore"
+
+[[vision]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 8
+vmfb = { path = "vision/cpu.vmfb", sha256 = "1df2203ba58b8a65c1379cbb34ff187f110ce5d752c060e76a79403a3152be81", size = 608320793 }
+
+[[vision]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "vision/metal.vmfb", sha256 = "61c2f77c476564492e8a55cc60143aa8f4790af8c6b095fa25f6fa5a14d152f4", size = 610058400 }
+
+[[vision]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "vision/vulkan.vmfb", sha256 = "3c9fee5d92ea05e3ae0391ff40112f874edd24416261fa1d0e7c7cac9daa021f", size = 608115857 }
+
+[[vision]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "vision/cuda.vmfb", sha256 = "61c48af97f083911f572dbcf853050fad0b49bcb204a1afc920128ce38633feb", size = 608847797 }
+
+[[datasets]]
+id = "TreeOfLife200MCore"
+embeddings = { path = "datasets/TreeOfLife200MCore.npy", sha256 = "11d7a04bfda7d003fbf52f8fb965f53a758144989a77952741d015fef96df117", size = 1028921984 }
+labels = { path = "datasets/TreeOfLife200MCore.json", sha256 = "625189137b55d1aed4ae9954ca958f97180a29a38e49a9d9f8e18280817561f4", size = 150845185 }
+hnsw = { path = "datasets/TreeOfLife200MCore.bin", sha256 = "dfe9fc2245a62e0bfd796f68a6b501aafd7e4b478fc3f9fcb30d9d739df32785", size = 2328579328 }
+
+[[datasets]]
+id = "TreeOfLife200M"
+embeddings = { path = "datasets/TreeOfLife200M.npy", sha256 = "93666049bd7f85f26501811d2957a72a4367083728103648a444cc7b4f573023", size = 1332411008 }
+labels = { path = "datasets/TreeOfLife200M.json", sha256 = "450ce88b612f20f178b107314f1deeb76c47f30073c24cf0f081cc4bf8286bfb", size = 195680764 }
+hnsw = { path = "datasets/TreeOfLife200M.bin", sha256 = "6586a963e5bdb23037659fd6acce618cb2ac6bf6e996619c8ff3e4a8d03c67fa", size = 3015401436 }

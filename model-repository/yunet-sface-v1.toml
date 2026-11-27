@@ -1,0 +1,58 @@
+schema_version = 1
+model_id = "yunet-sface"
+
+[[detector]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/yunet-cpu.vmfb", sha256 = "2a353b8bd15ff265af6bdb1d20ca5fd00005319972729f50e76fafed26dde7c5", size = 473399 }
+
+[[detector]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/yunet-metal.vmfb", sha256 = "6a9b27661ed666a8968266c25dcfbee77bcd237464bfd8704183e66896459dfe", size = 841707 }
+
+[[detector]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/yunet-vulkan.vmfb", sha256 = "5e28adb7f68bb8823fc4cdf4d0f9d9e71853ab02d00fbd153e065c2718826da8", size = 604047 }
+
+[[detector]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/yunet-cuda.vmfb", sha256 = "43143a3f7a2e8f9a0b5f2ac8f48f07da77ab64b872544a258ac271a200baba76", size = 727364 }
+
+[[recognizer]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/sface-cpu.vmfb", sha256 = "e850e66a4a07a60a764f35dc9e79446e8d294e2d56e42c6cb2398f72917555ea", size = 38752351 }
+
+[[recognizer]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/sface-metal.vmfb", sha256 = "344d4f9b35e116246aeb17c2f524386dbb1b931779d651124553d5bddce22ac7", size = 38859384 }
+
+[[recognizer]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/sface-vulkan.vmfb", sha256 = "546ffea7a02db161cbc18b5bc282386b19c208046bcb894d4758d4a14bb7128e", size = 38875151 }
+
+[[recognizer]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/sface-cuda.vmfb", sha256 = "eae3bf0da6e4efb0432f1adef2b51f4354e04601cf256c5b4959d86fd71c30cb", size = 38973140 }

@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+// Home Native v2 lets a program find inference nodes on its network and use
+// them without configuration.
+//
+// This file is the frozen envelope. A node describes its work as offerings,
+// each pairing one contract with one model. A contract is a versioned
+// document that fixes the request and response content of one kind of
+// operation. New models and new kinds of work add offerings and contracts,
+// not fields here. The protocol and the contract registry are specified in
+// docs/home-native/.
+package home_native.v2;
+
+option go_package = "github.com/edwinzhancn/lumen-sdk/proto/home_native/v2;homenativev2";
+
+service HomeNative {
+  // Describe returns the node descriptor. With watch set, the stream stays
+  // open and delivers a complete descriptor after each change.
+  rpc Describe(DescribeRequest) returns (stream NodeDescriptor);
+
+  // Invoke performs one operation. The client sends the request header in
+  // the first message, any further body in later messages, and then closes
+  // its side. The node sends the response header in its first message and
+  // one body item per message. A failure ends the call with a gRPC status.
+  rpc Invoke(stream InvokeRequest) returns (stream InvokeResponse);
+}
+
+message DescribeRequest {
+  bool watch = 1;
+}
+
+message NodeDescriptor {
+  // A new process gets a new instance ID.
+  string instance_id = 1;
+  // The generation increases with each change within one instance.
+  uint64 generation = 2;
+  // The version takes the form "2.<minor>".
+  string protocol_version = 3;
+  NodeInfo node = 4;
+  // Only offerings the node can serve now are listed.
+  repeated Offering offerings = 5;
+}
+
+message NodeInfo {
+  // A name for display. Selection never depends on it.
+  string name = 1;
+  // The implementation and its version, for example "lumi/0.1.0".
+  string software = 2;
+  // Reserved for the node identity key that pairing will use.
+  reserved 3;
+}
+
+message ModelRef {
+  string id = 1;
+  // The revision changes whenever the weights or the processing that a
+  // contract depends on change.
+  string revision = 2;
+}
+
+message Offering {
+  // A contract ID of the form "<namespace>.<name>/<major>".
+  string contract = 1;
+  ModelRef model = 2;
+  // The node uses this model when a request for the contract names none.
+  bool is_default = 3;
+  // Accepted request content types. An empty list means the contract fixes
+  // the type.
+  repeated string accepts = 4;
+  // The largest request body the node accepts. Zero means no stated limit.
+  uint64 max_body_bytes = 5;
+  // Facts for selection whose keys and values the contract defines, for
+  // example "embedding.space".
+  map<string, string> attributes = 6;
+}
+
+message InvokeRequest {
+  // Required in the first message and absent from the rest.
+  RequestHeader header = 1;
+  // The request body is the concatenation of every message's body unless
+  // the contract defines request items.
+  bytes body = 2;
+}
+
+message RequestHeader {
+  string contract = 1;
+  // Selects a model by ID and, optionally, revision. Absent selects the
+  // node's default model for the contract.
+  ModelRef model = 2;
+  // The content type of the body.
+  string content_type = 3;
+  // A JSON object of parameters that the contract defines. Empty means {}.
+  string params = 4;
+}
+
+message InvokeResponse {
+  // Present in the first message and absent from the rest.
+  ResponseHeader header = 1;
+  // One response item. The contract defines how many items a response has.
+  bytes body = 2;
+}
+
+message ResponseHeader {
+  // The model that served the request.
+  ModelRef model = 1;
+  string content_type = 2;
+}

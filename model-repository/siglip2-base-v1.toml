@@ -1,0 +1,31 @@
+schema_version = 1
+model_id = "siglip2-base-patch16-224"
+tokenizer = { path = "tokenizer.json", sha256 = "cb9140fae3ac5122c972d37adf83e1248471a38147ad76f8215c8872c6fd8322", size = 34363039 }
+
+[[encoder]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 8
+vmfb = { path = "encoder/cpu.vmfb", sha256 = "00de7304a338740a41d8caf4d4dddb548598f8fd8a90030959f707ff553485f7", size = 754800001 }
+
+[[encoder]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/metal.vmfb", sha256 = "7a656f1d10233e1451d34a36c496b1d70d9b092623d359eff75201e208d859bb", size = 757978963 }
+
+[[encoder]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/vulkan.vmfb", sha256 = "831282f4efb980bbd2b79d40eebede1df4129a4b7813449cab419ba31bf06d32", size = 754638057 }
+
+[[encoder]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/cuda.vmfb", sha256 = "8a46b32a0c103eefddc5be059b33ae70b52ab864ab765d143ba6e70ce95a2085", size = 754879669 }

@@ -1,0 +1,10 @@
+# Written by tools/home-native-sync.py from the Lumen SDK. Do not edit.
+sdk_revision = "58c6680f5ff3-dirty"
+
+[files]
+"contracts/hn.classify.image/1.json" = "3c51e9a85c3a5b122e129b83611d4cc19596af3939a493c5da193fb8e3067af0"
+"contracts/hn.embed.image/1.json" = "b24525123da3a8d5a457bbab3151fe420135da9c66c383498cedfcf0a6f1f439"
+"contracts/hn.embed.text/1.json" = "055b18a9e0cf86d90c94d8c7d5d6dc00760acabe3ac0fecd7816873aecc39b04"
+"contracts/hn.face.recognize/1.json" = "9b70b1dda987dc8d604034c319b71363adb17dd5011d21c5ef891bd0b05953fb"
+"contracts/hn.ocr/1.json" = "b0a8628ee9b9827758941bbd056e7b6cc3de11da0c082c45708887d2e7799ca8"
+"proto/home_native/v2/home_native.proto" = "ed196b0ad9624983ab258a6ebd19a49218a39c79e7faa2a105bd76d14b8999ba"

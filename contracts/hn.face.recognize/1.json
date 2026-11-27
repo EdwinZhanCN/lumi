@@ -1,0 +1,53 @@
+{
+  "id": "hn.face.recognize/1",
+  "summary": "Image to faces with embeddings.",
+  "request": {
+    "body": "image",
+    "params": {"type": "object", "additionalProperties": false}
+  },
+  "attributes": {
+    "embedding.space": {"required": true},
+    "embedding.dim": {"required": true, "pattern": "^[1-9][0-9]*$"}
+  },
+  "response": {
+    "items": "one",
+    "content_type": "application/json",
+    "schema": {
+      "type": "object",
+      "required": ["faces", "space"],
+      "additionalProperties": false,
+      "properties": {
+        "faces": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["box", "confidence", "embedding"],
+            "additionalProperties": false,
+            "properties": {
+              "box": {
+                "type": "object",
+                "required": ["x", "y", "width", "height"],
+                "additionalProperties": false,
+                "properties": {
+                  "x": {"type": "number"},
+                  "y": {"type": "number"},
+                  "width": {"type": "number", "exclusiveMinimum": 0},
+                  "height": {"type": "number", "exclusiveMinimum": 0}
+                }
+              },
+              "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+              "landmarks": {
+                "type": "array",
+                "minItems": 5,
+                "maxItems": 5,
+                "items": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number"}}
+              },
+              "embedding": {"type": "array", "minItems": 1, "items": {"type": "number"}}
+            }
+          }
+        },
+        "space": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

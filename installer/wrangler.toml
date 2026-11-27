@@ -1,0 +1,11 @@
+name = "lumi-installer"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+routes = [{ pattern = "lumi.lumilio.org", custom_domain = true }]
+
+[[rules]]
+type = "Text"
+globs = ["**/*.sh", "**/*.ps1"]
+fallthrough = false

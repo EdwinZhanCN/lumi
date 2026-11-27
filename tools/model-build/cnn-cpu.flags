@@ -1,0 +1,2 @@
+--iree-llvmcpu-enable-ukernels=all
+--iree-preprocessing-pass-pipeline=builtin.module(util.func(iree-preprocessing-convert-conv-to-channels-last))

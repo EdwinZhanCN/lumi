@@ -1,0 +1,4 @@
+--iree-opt-level=O2
+--iree-dispatch-creation-element-wise-fuse-multi-reduction=false
+--iree-dispatch-creation-enable-aggressive-fusion=false
+--iree-preprocessing-pass-pipeline=builtin.module(util.func(iree-preprocessing-convert-conv-to-channels-last))

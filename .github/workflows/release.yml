@@ -1,0 +1,146 @@
+name: Release
+
+# Pushing a tag such as v0.1.0 builds lumi and lumid for every platform,
+# publishes a GitHub release, then installs it through lumi.lumilio.org on
+# each platform and runs a model.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, runner: macos-15 }
+          - { target: x86_64-unknown-linux-gnu, runner: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, runner: ubuntu-22.04-arm }
+          - { target: x86_64-pc-windows-msvc, runner: windows-2022 }
+          - { target: aarch64-pc-windows-msvc, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
+    env:
+      NAME: lumi-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches the crate version
+        shell: bash
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/lumi/Cargo.toml | head -n 1)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match crates/lumi version $version"
+            exit 1
+          fi
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+      - run: cargo build --release --locked -p lumi -p lumid
+
+      - name: Package
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          mkdir -p "dist/$NAME"
+          cp target/release/lumi target/release/lumid LICENSE "dist/$NAME/"
+          "dist/$NAME/lumi" --version
+          "dist/$NAME/lumid" --version
+          tar -czf "dist/$NAME.tar.gz" -C dist "$NAME"
+          (cd dist && shasum -a 256 "$NAME.tar.gz" > "$NAME.tar.gz.sha256")
+          rm -r "dist/$NAME"
+      - name: Package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = "dist/$env:NAME"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item target/release/lumi.exe, target/release/lumid.exe, LICENSE $dir
+          & "$dir/lumi.exe" --version
+          & "$dir/lumid.exe" --version
+          Compress-Archive -Path $dir -DestinationPath "dist/$env:NAME.zip"
+          $hash = (Get-FileHash -Algorithm SHA256 "dist/$env:NAME.zip").Hash.ToLowerInvariant()
+          Set-Content -NoNewline -Path "dist/$env:NAME.zip.sha256" -Value "$hash  $env:NAME.zip`n"
+          Remove-Item -Recurse $dir
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd dist
+          cat ./*.sha256 > SHA256SUMS
+          cat > notes.md <<EOF
+          Install on macOS (Apple Silicon) and Linux:
+
+          \`\`\`sh
+          curl -fsSL https://lumi.lumilio.org/install.sh | sh
+          \`\`\`
+
+          Install on Windows (PowerShell):
+
+          \`\`\`powershell
+          irm https://lumi.lumilio.org/install.ps1 | iex
+          \`\`\`
+          EOF
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "lumi $TAG" \
+            --notes-file notes.md lumi-* SHA256SUMS
+
+  verify:
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, ubuntu-22.04, ubuntu-22.04-arm, windows-2022, windows-11-arm]
+    runs-on: ${{ matrix.runner }}
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Install from lumi.lumilio.org and run Person Recognition
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          curl -fsSL https://lumi.lumilio.org/install.sh | LUMI_VERSION="$TAG" sh
+          export PATH="$HOME/.lumi/bin:$PATH"
+          test "$(lumi --version)" = "lumi ${TAG#v}"
+          test "$(lumid --version)" = "lumid ${TAG#v}"
+          lumi --lang en apply --enable face --disable siglip,ocr,bioclip --runtime cpu \
+            --discovery off --inference-addr 127.0.0.1:50061 --yes \
+            || { lumi logs -n 50; exit 1; }
+          lumi status
+          lumi stop
+      - name: Install from lumi.lumilio.org and run Person Recognition
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:LUMI_VERSION = $env:TAG
+          irm https://lumi.lumilio.org/install.ps1 | iex
+          $env:Path = "$HOME\.lumi\bin;$env:Path"
+          $version = $env:TAG.Substring(1)
+          if ((lumi --version) -ne "lumi $version") { throw "wrong lumi version" }
+          if ((lumid --version) -ne "lumid $version") { throw "wrong lumid version" }
+          lumi --lang en apply --enable face --disable siglip,ocr,bioclip --runtime cpu `
+            --discovery off --inference-addr 127.0.0.1:50061 --yes
+          if ($LASTEXITCODE -ne 0) { lumi logs -n 50; exit 1 }
+          lumi status
+          lumi stop

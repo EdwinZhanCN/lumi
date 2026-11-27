@@ -1,0 +1,443 @@
+schema_version = 1
+model_id = "pp-ocrv6-tiny"
+dictionary = { path = "dictionary.txt", sha256 = "c5cbe34ef40c29c4df07ed012bf96569cb69a2d2a01a07027e9f13cb832bd9cd", size = 27156 }
+
+[[detector]]
+width = 800
+height = 800
+
+[[detector.builds]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x800-cpu.vmfb", sha256 = "75720ee737b6f50c6ff2d3c8e5062efa416c5a7397a652dc26f7ede8656ccd9e", size = 2483451 }
+
+[[detector.builds]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/det-800x800-metal.vmfb", sha256 = "62c2d6c351cb1f7c81958b9c0f8446c58f0e1469d96dab4e40f6b15cf4aa4ba6", size = 2906598 }
+
+[[detector.builds]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x800-vulkan.vmfb", sha256 = "8cc8fcf6ae117a57c174595a7c1a1fa10679164a745c3059e17ce58b0f1abb7d", size = 2646675 }
+
+[[detector.builds]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x800-cuda.vmfb", sha256 = "ecf60e10a80c0fe76d42df44aef531c1687f382dbe237cc15d79dca5322360cb", size = 3010266 }
+
+[[detector]]
+width = 800
+height = 608
+
+[[detector.builds]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x608-cpu.vmfb", sha256 = "ed470786e473a4527f73530d450391de2fb2506fa413ae6a5150369ca5db8991", size = 2477899 }
+
+[[detector.builds]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/det-800x608-metal.vmfb", sha256 = "11eb74c175923bae5ba06cd4af47af07394619de0177e524712434d78518ab35", size = 2903302 }
+
+[[detector.builds]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x608-vulkan.vmfb", sha256 = "e630910c68277e63df204f453d9ef4852a5357642f9f582619b83723ca6eccd0", size = 2646483 }
+
+[[detector.builds]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x608-cuda.vmfb", sha256 = "40043bdc7e2c4724eb8466f498fa95dc7c0e834cff5cd8a8667d3b9dd9ae0120", size = 3009818 }
+
+[[detector]]
+width = 608
+height = 800
+
+[[detector.builds]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-608x800-cpu.vmfb", sha256 = "8ceb64303311eac8befc7fc2f69776fc8f1c73d7c474177845e952a8e5d97f53", size = 2484771 }
+
+[[detector.builds]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/det-608x800-metal.vmfb", sha256 = "de9de5e9bdafc1f68ba73487445656232ce5454a1552b86ca713cd9f7525e91d", size = 2903254 }
+
+[[detector.builds]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-608x800-vulkan.vmfb", sha256 = "538a655eafc0f62417841d7fae73dcdcf9e3e3514c11c7869b5b9f268dc33022", size = 2616995 }
+
+[[detector.builds]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-608x800-cuda.vmfb", sha256 = "a69b9275cb4c618e0610561f1b232e78cee0cb9351ca263e8d595078d080c918", size = 3009458 }
+
+[[detector]]
+width = 800
+height = 544
+
+[[detector.builds]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x544-cpu.vmfb", sha256 = "11ca6b665ec5ae18cbdd0457a97b1a88b8bb10260062a064a589b2a40064b367", size = 2476931 }
+
+[[detector.builds]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/det-800x544-metal.vmfb", sha256 = "d1b6207026e143bebfef9c01f341ce4742f29427860329367f6d78406b32df18", size = 2903302 }
+
+[[detector.builds]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x544-vulkan.vmfb", sha256 = "49237c51db6b8d9e6fb9623dbada76855fdb1709188f2378a166efcbdbcf1514", size = 2646483 }
+
+[[detector.builds]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x544-cuda.vmfb", sha256 = "73275ea4996902281462a5344c811eb1a610130eedf03e5a762baf39ba043d37", size = 3009746 }
+
+[[detector]]
+width = 544
+height = 800
+
+[[detector.builds]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-544x800-cpu.vmfb", sha256 = "fb739561832062578b09dca75477583d67962d4f6ed4c4626a47e4d883399886", size = 2474083 }
+
+[[detector.builds]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/det-544x800-metal.vmfb", sha256 = "e7925c76124e9c711d11b6f8d6d8023b35e4eab91dde68ec107c1ca757cec632", size = 2903254 }
+
+[[detector.builds]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-544x800-vulkan.vmfb", sha256 = "254288120fd94b625ea464e0883b8bed19b8fa762f9234b616b3d3ba5bf95cbb", size = 2616995 }
+
+[[detector.builds]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-544x800-cuda.vmfb", sha256 = "97e94831160ca6fc0019cd5168e23c9c0800db84ff238f0f7994fe8b191d7cb7", size = 3009338 }
+
+[[detector]]
+width = 800
+height = 448
+
+[[detector.builds]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x448-cpu.vmfb", sha256 = "ecdeb8360a014c033620416f0071ccbd8f95023ffaf8567a6d0793a03c9bcc4a", size = 2371603 }
+
+[[detector.builds]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/det-800x448-metal.vmfb", sha256 = "087dcf473e033cb9451f67b92f604b20e08b7c234ea19e9e8023cb340d3fbc09", size = 2908230 }
+
+[[detector.builds]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x448-vulkan.vmfb", sha256 = "2a9e31a1caa5e6079f3ea7a5c7fc0d2746d1b3f225b342af56b0e854c142582e", size = 2717795 }
+
+[[detector.builds]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x448-cuda.vmfb", sha256 = "616b16df4d6ba51aea3ab40890edbc9e434e923041dd85ddc7b51392d201951e", size = 3148218 }
+
+[[detector]]
+width = 448
+height = 800
+
+[[detector.builds]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-448x800-cpu.vmfb", sha256 = "2cb7974c1904167f0a4502769deb73f1da1d89831109a2124ccc70be2006606b", size = 2369227 }
+
+[[detector.builds]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/det-448x800-metal.vmfb", sha256 = "e311a7a23f8c4a87658e2a91096018bd787d910685ed328d0036079f2a59653e", size = 2908262 }
+
+[[detector.builds]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-448x800-vulkan.vmfb", sha256 = "3cf14c89401366c4223991fe963ed3052c6678877f1a5d278a43a760fc8e0b1c", size = 2740963 }
+
+[[detector.builds]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-448x800-cuda.vmfb", sha256 = "2c3449d5e9711ee4022dda2157108afa570b2af18d2a18d93f69597534e23d32", size = 3146794 }
+
+[[detector]]
+width = 800
+height = 384
+
+[[detector.builds]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x384-cpu.vmfb", sha256 = "e652ea90a9e73527cd90996ba3255d3962069af3125359386f8a5fdcb09afa21", size = 2384003 }
+
+[[detector.builds]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/det-800x384-metal.vmfb", sha256 = "999e2f9de0fef34ac16c0fa0f82fa98291995839c57f02a7c35601581662c792", size = 2987894 }
+
+[[detector.builds]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x384-vulkan.vmfb", sha256 = "185454b0542cbf83d04106c5b3069eadb50758855a05301acb861a750b238edc", size = 2676435 }
+
+[[detector.builds]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-800x384-cuda.vmfb", sha256 = "0e0797c5b4ea60365b601ec6b30eb0ec455724f1e2fa847eb0b633c59f30b715", size = 3149762 }
+
+[[detector]]
+width = 384
+height = 800
+
+[[detector.builds]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-384x800-cpu.vmfb", sha256 = "301f33d1abd6aeffc26c54db00e0914952b169b82fa8e65e668109e62d962dd9", size = 2373043 }
+
+[[detector.builds]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/det-384x800-metal.vmfb", sha256 = "3e783ecb39866276ea42c60097b86c05c883bdcb9eda70b6507b5beceafaec82", size = 3006150 }
+
+[[detector.builds]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-384x800-vulkan.vmfb", sha256 = "7cd6c382e68277999bd6e66dc2f18796113957ff698773d8236c2fe4bb0d8d79", size = 2681347 }
+
+[[detector.builds]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/det-384x800-cuda.vmfb", sha256 = "223cee174012ad11ef59355d7030ba92bbcbbf555a52817be5e4c1d4f6a9a975", size = 3054818 }
+
+[[classifier]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/cls-cpu.vmfb", sha256 = "cba42bfb938ca57747b43242f2cc416d39b6863ca0981ed2c26256981a139e05", size = 6890355 }
+
+[[classifier]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/cls-metal.vmfb", sha256 = "704b2674d02137a8d4c749048412e374949013e8f9881ee13aecb4d8a19c2842", size = 7107611 }
+
+[[classifier]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/cls-vulkan.vmfb", sha256 = "9f27617e9fe5ff988e630f05c5f0ae403d154b23544648df4725ff061749ceee", size = 7036967 }
+
+[[classifier]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/cls-cuda.vmfb", sha256 = "c5ff18b310cca40ae2dfb77889d5544b259691af7ced68cb6b26b8e2b481f55b", size = 7114634 }
+
+[[recognizer]]
+width = 320
+
+[[recognizer.builds]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/rec-320-cpu.vmfb", sha256 = "a0e083f0aed9df6cac51d77e14d278f36307bc809f6a522fcd4d4d2ad6550213", size = 4724979 }
+
+[[recognizer.builds]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/rec-320-metal.vmfb", sha256 = "b800453e737db81497132d87c7a8d3f5952975a8e2616c9a4e5d0d77a62f7493", size = 4877757 }
+
+[[recognizer.builds]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/rec-320-vulkan.vmfb", sha256 = "604253987dc84ec2c0b8a892e74ae9e049b01ecd8dfc1a35b66ea8e8024496f3", size = 4808640 }
+
+[[recognizer.builds]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/rec-320-cuda.vmfb", sha256 = "e02ef704c57bb1b07b538d77819e30ed3bb922b350f257dffab23dc9c1a7aaa1", size = 5837006 }
+
+[[recognizer]]
+width = 640
+
+[[recognizer.builds]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/rec-640-cpu.vmfb", sha256 = "79d097bea2d59310b7a5f3eb513b7b6ff7899046e8eb52f4ce5c70d579b581f6", size = 4723627 }
+
+[[recognizer.builds]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/rec-640-metal.vmfb", sha256 = "2737accb1b4dd5871fb994997c514a9f186ea467aea6f81a011a26922c92c509", size = 4887197 }
+
+[[recognizer.builds]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/rec-640-vulkan.vmfb", sha256 = "8b159c06cc223567801d66d24ead64200b39b685f4a85d3c87484a0ced971053", size = 4821072 }
+
+[[recognizer.builds]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/rec-640-cuda.vmfb", sha256 = "dc4c07b6ab56f0546151733dd6e4206205b8bf599db0d73ffc16dcc072ff2863", size = 5868318 }
+
+[[recognizer]]
+width = 1280
+
+[[recognizer.builds]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/rec-1280-cpu.vmfb", sha256 = "c13d9d07974530bbf18bc868a76d4e32cf27d3ea5a82d966d8937896034d6e93", size = 4721069 }
+
+[[recognizer.builds]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/rec-1280-metal.vmfb", sha256 = "685e5d5556d68c588480e4dcdf3f92af3c1eff1b36a1d72b6cbb937867dd014a", size = 4896389 }
+
+[[recognizer.builds]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/rec-1280-vulkan.vmfb", sha256 = "056474b8cc58b89c7734791d7c4610dba3c37b50402ff860478ae895281dc758", size = 4837376 }
+
+[[recognizer.builds]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/rec-1280-cuda.vmfb", sha256 = "103d045c7ea23976c100922ebbb87f8138b2cee3dc2d449f387960d892280358", size = 5966863 }
+
+[[recognizer]]
+width = 3200
+
+[[recognizer.builds]]
+backend = "cpu"
+os = ["macos", "linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/rec-3200-cpu.vmfb", sha256 = "ad0966edd743f1a6c7506368db8c5c3e6c754bbe0013399b03191d8a4d092297", size = 4727293 }
+
+[[recognizer.builds]]
+backend = "metal"
+os = "macos"
+arch = "aarch64"
+max_batch = 1
+vmfb = { path = "encoder/rec-3200-metal.vmfb", sha256 = "5a146c035c9496c5030b5d31be2e6bb1acc7a0a803da7014bcd4ff9c06d16e63", size = 4876997 }
+
+[[recognizer.builds]]
+backend = "vulkan"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/rec-3200-vulkan.vmfb", sha256 = "7b641bd41598a20b4ca4797a0606002e25364610948a7df1bf109cf8ea2fdc04", size = 4823072 }
+
+[[recognizer.builds]]
+backend = "cuda"
+os = ["linux", "windows"]
+arch = ["aarch64", "x86_64"]
+max_batch = 1
+vmfb = { path = "encoder/rec-3200-cuda.vmfb", sha256 = "1e5cda7eddb5f19ed20ac58327358fa68a44d7581e582f50cd38133511e9fd53", size = 5839743 }
