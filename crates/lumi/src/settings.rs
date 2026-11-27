@@ -294,13 +294,17 @@ pub fn render_lumid_toml(config: &Config) -> String {
 mod tests {
     use super::*;
 
+    /// An absolute cache directory on every platform.
+    fn cache_dir() -> PathBuf {
+        if cfg!(windows) {
+            PathBuf::from(r"D:\lumi\models")
+        } else {
+            PathBuf::from("/data/lumi/models")
+        }
+    }
+
     pub fn sample() -> Settings {
-        Settings::defaults(
-            Region::Cn,
-            Backend::Metal,
-            PathBuf::from("/data/lumi/models"),
-            "studio".into(),
-        )
+        Settings::defaults(Region::Cn, Backend::Metal, cache_dir(), "studio".into())
     }
 
     #[test]
@@ -323,7 +327,10 @@ mod tests {
         );
         assert_eq!(
             config.models[0].manifest,
-            PathBuf::from("/data/lumi/models/siglip2-base-patch16-224/v1/manifest.toml")
+            cache_dir()
+                .join("siglip2-base-patch16-224")
+                .join("v1")
+                .join("manifest.toml")
         );
         assert_eq!(
             config.models[0].space_id.as_deref(),

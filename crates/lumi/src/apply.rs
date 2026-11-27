@@ -355,7 +355,7 @@ mod tests {
         assert!(!plan.blocked());
 
         let mut unsafe_cache = settings(&home);
-        unsafe_cache.cache_dir = "/usr".into();
+        unsafe_cache.cache_dir = if cfg!(windows) { r"C:\Windows" } else { "/usr" }.into();
         let blocked = super::plan(&home, unsafe_cache, &system()).unwrap();
         assert!(blocked.blocked());
     }

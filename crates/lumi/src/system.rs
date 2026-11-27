@@ -255,12 +255,30 @@ pub fn is_dangerous_cache_dir(path: &Path) -> bool {
         return true;
     }
     let text = path.to_string_lossy();
-    [
+    if [
         "/bin", "/boot", "/dev", "/etc", "/lib", "/proc", "/sbin", "/sys", "/usr", "/System",
         "/Library", "/Users", "/home", "/var",
     ]
     .iter()
     .any(|root| text == *root)
+    {
+        return true;
+    }
+    // Windows paths compare without the drive and without case.
+    let text = text.replace('\\', "/").to_ascii_lowercase();
+    let text = text.trim_end_matches('/');
+    let without_drive = match text.as_bytes() {
+        [drive, b':', ..] if drive.is_ascii_alphabetic() => &text[2..],
+        _ => return false,
+    };
+    [
+        "/windows",
+        "/program files",
+        "/program files (x86)",
+        "/programdata",
+        "/users",
+    ]
+    .contains(&without_drive)
 }
 
 #[cfg(test)]
@@ -337,6 +355,9 @@ mod tests {
     fn rejects_system_directories_for_the_cache() {
         assert!(is_dangerous_cache_dir(Path::new("/")));
         assert!(is_dangerous_cache_dir(Path::new("/usr")));
+        assert!(is_dangerous_cache_dir(Path::new(r"C:\Windows")));
+        assert!(is_dangerous_cache_dir(Path::new(r"c:\program files\")));
+        assert!(!is_dangerous_cache_dir(Path::new(r"D:\lumi\models")));
         assert!(is_dangerous_cache_dir(&std::env::home_dir().unwrap()));
         assert!(!is_dangerous_cache_dir(
             &std::env::home_dir().unwrap().join(".lumi/models")
