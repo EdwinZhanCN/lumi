@@ -72,11 +72,34 @@ fn parse_version_line(text: &str, name: &str) -> Option<Version> {
 
 /// The version that a binary reports, or `None` when it does not run.
 pub fn binary_version(path: &Path, name: &str) -> Option<Version> {
-    let output = Command::new(path).arg("--version").output().ok()?;
+    run_version(path, name).ok()
+}
+
+/// The version that a binary reports, or why it reports none.
+fn run_version(path: &Path, name: &str) -> Result<Version, String> {
+    // A virus scanner may hold a binary that was just unpacked for a moment.
+    let mut attempt = 1;
+    let output = loop {
+        match Command::new(path).arg("--version").output() {
+            Ok(output) => break output,
+            Err(_) if attempt < 5 && path.is_file() => {
+                attempt += 1;
+                std::thread::sleep(Duration::from_millis(500));
+            }
+            Err(err) => return Err(format!("{}: {err}", path.display())),
+        }
+    };
+    let stdout = String::from_utf8_lossy(&output.stdout);
     if !output.status.success() {
-        return None;
+        return Err(format!(
+            "{} --version exited with {}: {}",
+            path.display(),
+            output.status,
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
     }
-    parse_version_line(&String::from_utf8_lossy(&output.stdout), name)
+    parse_version_line(&stdout, name)
+        .ok_or_else(|| format!("{} --version printed {:?}", path.display(), stdout.trim()))
 }
 
 /// What is installed: this lumi, and the lumid beside it.
@@ -281,16 +304,16 @@ impl Source {
             dir,
         };
         for (name, path) in [("lumi", &unpacked.lumi), ("lumid", &unpacked.lumid)] {
-            match binary_version(path, name) {
-                Some(found) if found == version => {}
-                Some(found) => {
+            match run_version(path, name) {
+                Ok(found) if found == version => {}
+                Ok(found) => {
                     return Err(Error::Update(format!(
                         "{asset} of {tag} holds {name} {found}"
                     )));
                 }
-                None => {
+                Err(reason) => {
                     return Err(Error::Update(format!(
-                        "the {name} in {asset} of {tag} does not run here"
+                        "the {name} in {asset} of {tag} does not run here: {reason}"
                     )));
                 }
             }
