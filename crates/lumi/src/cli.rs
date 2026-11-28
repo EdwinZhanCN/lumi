@@ -24,7 +24,7 @@ use crate::{
     settings::{self, BIOCLIP_DATASETS, Region, SIGLIP_MODELS, Settings},
     status::{self, Speeds},
     system::{self, System},
-    tui,
+    tui, update,
 };
 
 #[derive(Debug, Parser)]
@@ -91,6 +91,21 @@ enum Command {
         /// Remove without asking.
         #[arg(long)]
         yes: bool,
+    },
+    /// Install the newest lumi and lumid, and restart lumid if it runs.
+    Update {
+        /// Install this release, such as v0.1.0, even if it is older.
+        #[arg(long, value_name = "TAG")]
+        version: Option<String>,
+        /// Only show whether a newer release exists.
+        #[arg(long, conflicts_with = "yes")]
+        check: bool,
+        /// Update without asking.
+        #[arg(long, short)]
+        yes: bool,
+        /// Return once lumid answers instead of following its models.
+        #[arg(long)]
+        no_wait: bool,
     },
 }
 
@@ -236,6 +251,12 @@ pub async fn run(cli: Cli) -> Result<(), Error> {
         }) => logs(&context, follow, level, lines).await,
         Some(Command::Apply(args)) => apply_command(&context, *args).await,
         Some(Command::Prune { yes }) => prune_command(&context, yes),
+        Some(Command::Update {
+            version,
+            check,
+            yes,
+            no_wait,
+        }) => update_command(&context, version.as_deref(), check, yes, no_wait).await,
     }
 }
 
@@ -805,6 +826,100 @@ fn prune_command(context: &Context, yes: bool) -> Result<(), Error> {
     Ok(())
 }
 
+/// Replaces lumi and lumid with a release. A running lumid is stopped and
+/// started on the new version; if that does not start, the previous lumid
+/// comes back and lumi stays as it was.
+async fn update_command(
+    context: &Context,
+    version: Option<&str>,
+    check: bool,
+    yes: bool,
+    no_wait: bool,
+) -> Result<(), Error> {
+    let text = context.lang.text();
+    let install = update::Install::current()?;
+    install.clean();
+    let source = update::Source::new(update::base_url())?;
+    let tag = match version {
+        Some(version) => update::tag(version)?,
+        None => source.latest().await?,
+    };
+    let release = update::parse_tag(&tag)?;
+    let installed = install.installed();
+    let lumid = installed
+        .lumid
+        .as_ref()
+        .map_or_else(|| "not installed".to_owned(), ToString::to_string);
+    println!("lumi   {} → {release}", installed.lumi);
+    println!("lumid  {lumid} → {release}");
+    if !update::needed(&installed, &release, version.is_some()) {
+        println!("Up to date with {tag}");
+        return Ok(());
+    }
+    if check {
+        println!("`lumi update` installs {tag}");
+        return Ok(());
+    }
+    if !yes && !ask(&format!("Install {tag}?"), true)? {
+        return Err(Error::Cancelled);
+    }
+    println!("Downloading {}", update::asset_name(update::TARGET));
+    let unpacked = source
+        .fetch(&tag, update::TARGET, &context.home.update_dir())
+        .await?;
+    install.stage("lumid", &unpacked.lumid)?;
+    install.stage("lumi", &unpacked.lumi)?;
+
+    let addr = context.control_addr();
+    let started = {
+        let _lock = context.home.lock()?;
+        let running = matches!(
+            daemon::probe(&context.home, addr).await,
+            Probe::Running { ours: true, .. } | Probe::Unresponsive { .. }
+        );
+        if running {
+            println!("{}", text.stopping);
+            daemon::stop(&context.home, addr, apply::STOP_TIMEOUT).await?;
+        }
+        install.swap("lumid")?;
+        let started = if running {
+            println!("{}", text.starting);
+            match apply::start_and_wait(&context.home, addr).await {
+                Ok(pid) => Some(pid),
+                Err(err) => {
+                    println!("{}", text.rolling_back);
+                    install.restore("lumid")?;
+                    install.clean();
+                    if let Ok(pid) = apply::start_and_wait(&context.home, addr).await {
+                        println!("{} (pid {pid})", text.started);
+                    }
+                    let _ = std::fs::remove_dir_all(&unpacked.dir);
+                    return Err(Error::RolledBack(format!(
+                        "lumid {release} did not start, so lumi restored lumid {lumid}: {err}"
+                    )));
+                }
+            }
+        } else {
+            None
+        };
+        install.swap("lumi")?;
+        started
+    };
+    install.clean();
+    let _ = std::fs::remove_dir_all(&unpacked.dir);
+    println!("Installed {tag} in {}", home::display_path(install.dir()));
+    match started {
+        Some(pid) => {
+            println!("{} (pid {pid})", text.started);
+            if !no_wait {
+                follow(context, addr, false, Some(pid)).await?;
+            }
+        }
+        None => println!("lumid is not running; `lumi start` starts the new version"),
+    }
+    Ok(())
+}
+
 /// Asks a yes-or-no question on the terminal.
 fn ask(question: &str, default: bool) -> Result<bool, Error> {
     if !std::io::stdin().is_terminal() {
@@ -849,6 +964,14 @@ mod tests {
         };
         assert_eq!(args.enable, ["siglip", "bioclip"]);
         assert!(args.yes);
+
+        let cli = Cli::try_parse_from(["lumi", "update", "--version", "v0.1.0", "-y"]).unwrap();
+        let Some(Command::Update { version, yes, .. }) = cli.command else {
+            panic!("update");
+        };
+        assert_eq!(version.as_deref(), Some("v0.1.0"));
+        assert!(yes);
+        assert!(Cli::try_parse_from(["lumi", "update", "--check", "--yes"]).is_err());
     }
 
     #[test]

@@ -11,6 +11,7 @@ mod settings;
 mod status;
 mod system;
 mod tui;
+mod update;
 
 pub mod home_native {
     pub mod v2 {
@@ -46,9 +47,13 @@ pub enum Error {
     Busy(String),
     #[error("{0}")]
     Daemon(String),
-    /// The new configuration did not start, and the previous one is back.
-    #[error("the new configuration did not start, so lumi restored the previous one: {0}")]
+    /// The new configuration or version did not start, and the previous one
+    /// is back.
+    #[error("{0}")]
     RolledBack(String),
+    /// A release cannot be downloaded or installed.
+    #[error("{0}")]
+    Update(String),
     #[error("cancelled")]
     Cancelled,
 }
@@ -67,7 +72,7 @@ impl Error {
             Self::Invalid(_) => 2,
             Self::RolledBack(_) => 3,
             Self::Busy(_) => 4,
-            Self::Io { .. } | Self::Daemon(_) | Self::Cancelled => 1,
+            Self::Io { .. } | Self::Daemon(_) | Self::Update(_) | Self::Cancelled => 1,
         }
     }
 }

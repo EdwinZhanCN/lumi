@@ -35,6 +35,7 @@ them; the status tab shows progress and logs.
 | `lumi status` · `logs -f` | Show models and logs |
 | `lumi apply --enable face --yes` | Configure without the interface |
 | `lumi prune` | Delete models the configuration no longer uses |
+| `lumi update` | Install the newest release and restart `lumid` |
 
 ## Build
 

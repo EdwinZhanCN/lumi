@@ -19,7 +19,7 @@ use crate::{
 const DISK_MARGIN: u64 = 1_000_000_000;
 /// The share of physical memory above which lumi warns.
 const MEMORY_WARNING: f64 = 0.6;
-const STOP_TIMEOUT: Duration = Duration::from_secs(10);
+pub const STOP_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Debug)]
 pub struct Plan {
@@ -246,14 +246,16 @@ pub async fn commit(
             if running && let Ok(pid) = start_and_wait(home, old_addr).await {
                 on_event(Event::Started { pid });
             }
-            return Err(Error::RolledBack(err.to_string()));
+            return Err(Error::RolledBack(format!(
+                "the new configuration did not start, so lumi restored the previous one: {err}"
+            )));
         }
     };
     on_event(Event::Started { pid: started });
     Ok(Outcome::Started { pid: started })
 }
 
-async fn start_and_wait(home: &Home, addr: SocketAddr) -> Result<u32, Error> {
+pub async fn start_and_wait(home: &Home, addr: SocketAddr) -> Result<u32, Error> {
     let pid = daemon::start(home, addr).await?;
     daemon::wait_started(home, addr, pid).await?;
     Ok(pid)

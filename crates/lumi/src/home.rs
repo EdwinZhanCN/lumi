@@ -60,6 +60,11 @@ impl Home {
         self.root.join("logs").join("lumid.log")
     }
 
+    /// Where `lumi update` downloads and unpacks a release.
+    pub fn update_dir(&self) -> PathBuf {
+        self.root.join("update")
+    }
+
     pub fn default_cache_dir(&self) -> PathBuf {
         self.root.join("models")
     }

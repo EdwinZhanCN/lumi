@@ -9,7 +9,7 @@
 | 是什么 | 推理守护进程（`crates/lumid`） | 管理工具：TUI 和 CLI（`crates/lumi`） |
 | 读写的文件 | 只读 `lumid.toml` | 读写 `lumi.toml`，生成 `lumid.toml` |
 | 下载模型 | 是：下载、续传、校验 sha256 | 否：只显示 lumid 上报的进度 |
-| 联网 | 访问 HF 或 hf-mirror | 第一版不联网（`lumi update` 除外） |
+| 联网 | 访问 HF 或 hf-mirror | 不联网（`lumi update` 除外，它访问 lumi.lumilio.org） |
 | 对外接口 | Home Native v2 推理接口，loopback control 接口 | 无 |
 
 ### 1.1 通信方式
@@ -155,7 +155,7 @@ backend 在 lumid 里是一个配置项，不需要换二进制。探测通过�
 | `lumi logs [-f] [--level <l>] [-n <lines>]` | 通过 `TailLogs` 查看日志，默认 100 行。lumid 没在运行时读 `logs/lumid.log` |
 | `lumi apply [flags] [--yes] [--no-start \| --no-wait] [--json]` | 不打开界面，直接修改配置并应用，用于脚本和 NAS |
 | `lumi prune [--yes]` | 删除缓存中当前配置不再引用的模型文件，删除前列出文件和大小 |
-| `lumi update` | 后续阶段实现，见第 8 节 |
+| `lumi update [--version <tag>] [--check] [--yes] [--no-wait]` | 安装最新的 lumi 和 lumid，lumid 在运行时重启到新版本，见第 8 节 |
 
 全局参数：`--home <dir>`、`--lang zh-CN|en`（默认根据系统 locale 选择）。
 
@@ -321,12 +321,20 @@ TUI 里点"应用"和执行 `lumi apply`，走的是同一个流程：
 - 日志可以按级别过滤（全部、INFO+、WARN+、ERROR）。向上滚动会暂停跟随，点“跟随”或按 `End` 回到末尾。
 - 状态来自后台的 `WatchStatus`。连接断开后每秒重连一次，所以 CLI 或其他 lumi 启停 lumid 时，界面也会跟着更新。
 
-## 8. `lumi update`（后续阶段）
+## 8. `lumi update`
 
-- 读取发布目录，按当前的 OS 和架构下载 lumid 二进制，校验 sha256 后先放到暂存目录。然后 stop、替换、start。启动失败就换回旧二进制。发布目录的格式另行定义。
-- 模型有新 revision 时：
-  - `face`、`ocr`、`bioclip` 随 update 一起更新。
-  - `siglip` 的新 revision 意味着新的 embedding space，所以永远不自动更新。界面上只列出，并附带重建索引的警告。
+- **来源：** 和安装脚本相同，默认 `https://lumi.lumilio.org`，`LUMI_DOWNLOAD_BASE` 可以改。`/latest` 返回最新 tag，`/download/<tag>/lumi-<target>.tar.gz`（Windows 是 `.zip`）是安装包，旁边有 `.sha256`。`<target>` 是编译 lumi 时的 Rust target。
+- **何时更新：** lumi 或 lumid 比最新版本旧时才更新，所以不加参数不会降级。`--version <tag>` 安装指定版本，可以是旧版本。`--check` 只显示版本，不安装。
+- **步骤：**
+  1. 下载到 `~/.lumi/update/<tag>/`，校验 sha256，用 tar（Windows 用 Expand-Archive）解包。
+  2. 运行解包出的 `lumi --version` 和 `lumid --version`，版本必须等于 tag，否则什么都不装。
+  3. 两个二进制先复制到 lumi 所在目录，命名为 `<binary>.new`，保证后面替换时只是同一磁盘上的 rename。
+  4. 拿到 home 锁。lumid 在运行时先停止，把 `lumid` 改名为 `lumid.old`，再把 `lumid.new` 改名为 `lumid`，然后启动并等它应答。
+  5. 新 lumid 没能启动时，换回 `lumid.old` 并重新启动它，lumi 保持原样，以退出码 3 结束。
+  6. 最后用同样的方法替换 lumi 自己，然后跟踪模型直到就绪（`--no-wait` 跳过）。
+- **Windows：** 正在运行的 exe 不能删除或覆盖，但可以改名，所以用的是同一套 rename。正在运行的 `lumi.exe.old` 留到下次 update 时删除。
+- **不更新的情况：** 设置了 `LUMID_BIN` 时，lumi 不负责那个 lumid，update 直接报错。
+- **模型：** 模型的新 revision 放在新目录里，update 目前只替换二进制。以后加入模型更新时：`face`、`ocr`、`bioclip` 随 update 一起更新；`siglip` 的新 revision 意味着新的 embedding space，所以永远不自动更新，界面上只列出，并附带重建索引的警告。
 
 ## 9. lumi 依赖的 lumid 改动（已完成）
 
@@ -356,5 +364,4 @@ lumi 遵守的两个约束：
 
 - 内存预估值以后换成实测数据。
 - Windows arm64 的 CUDA：lumi-core 已经链接 CUDA 驱动（iree-inference 的 `vulkan-cuda` runtime 包），但还没有在 RTX Spark 上实测推理。
-- `lumi update` 使用的发布目录格式和托管位置。
 - 是否提供 `lumi service install`，注册为 launchd、systemd 或 Windows 服务。第一版不做。

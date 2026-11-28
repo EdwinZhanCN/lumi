@@ -5,7 +5,7 @@ members = ["crates/lumi", "crates/lumi-config", "crates/lumi-core", "crates/lumi
 resolver = "3"
 
 [workspace.dependencies]
-iree-runtime = { git = "https://github.com/EdwinZhanCN/iree-inference.git", rev = "f2dc3551df952c06dac1747b9fef5562d01c0c1e", features = ["half"] }
+iree-runtime = { git = "https://github.com/EdwinZhanCN/iree-inference.git", rev = "571b53a769dab481acb8f96cb9f4c918b8f707ff", features = ["half"] }
 
 # Keep LLVM code generation for debug calls across the IREE C FFI.
 [profile.dev]
