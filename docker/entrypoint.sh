@@ -32,7 +32,8 @@ done
 set -- --yes --no-start \
     --runtime "${LUMI_RUNTIME:-auto}" \
     --discovery "${LUMI_DISCOVERY:-on}" \
-    --inference-addr "${LUMI_INFERENCE_ADDR:-0.0.0.0:50051}"
+    --inference-addr "${LUMI_INFERENCE_ADDR:-0.0.0.0:50051}" \
+    --node-name "${LUMI_NODE_NAME:-auto}"
 if [ -n "$enable" ]; then
     set -- "$@" --enable "${enable#,}"
 fi
@@ -48,13 +49,10 @@ fi
 if [ -n "${LUMI_REGION:-}" ]; then
     set -- "$@" --region "$LUMI_REGION"
 fi
-if [ -n "${LUMI_NODE_NAME:-}" ]; then
-    set -- "$@" --node-name "$LUMI_NODE_NAME"
-fi
 
 lumi --lang en apply "$@"
 
-runtime="$(sed -n 's/^backend = "\(.*\)"$/\1/p' "$home/lumid.toml" | sort -u | tr '\n' ' ')"
+runtime="$(sed -n 's/^backend = "\(.*\)"$/\1/p' "$home/lumid.toml" | sort -u | tr '\n' ' ' | sed 's/ $//')"
 echo "lumi: runtime ${runtime:-none}"
 case " $runtime " in
     *" vulkan "*)

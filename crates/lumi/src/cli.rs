@@ -152,6 +152,7 @@ struct ApplyArgs {
     /// LAN discovery with mDNS: on or off.
     #[arg(long, value_name = "on|off")]
     discovery: Option<String>,
+    /// The name the node advertises, or auto, derived from the host name.
     #[arg(long)]
     node_name: Option<String>,
     #[arg(long, value_name = "ADDR")]
@@ -614,7 +615,11 @@ fn edit_settings(context: &Context, args: &ApplyArgs) -> Result<Settings, Error>
         };
     }
     if let Some(name) = &args.node_name {
-        settings.network.node_name = name.clone();
+        settings.network.node_name = if name == "auto" {
+            system::node_name(context.system.host_name.as_deref())
+        } else {
+            name.clone()
+        };
     }
     if let Some(addr) = args.inference_addr {
         settings.network.inference_addr = addr;
@@ -1021,6 +1026,33 @@ mod tests {
         assert!(runtime(&plain, "gpu").is_err());
         let mac = context("macos", "aarch64", false);
         assert_eq!(runtime(&mac, "auto").unwrap(), Backend::Metal);
+    }
+
+    #[test]
+    fn auto_node_name_follows_the_host_name() {
+        let root = std::env::temp_dir().join(format!("lumi-cli-name-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let context = Context {
+            home: Home::locate(Some(root)).unwrap(),
+            lang: Lang::En,
+            system: System {
+                os: "linux",
+                arch: "x86_64",
+                memory: None,
+                host_name: Some("Radxa-X4.lan".into()),
+                nvidia: false,
+                vulkan: false,
+            },
+        };
+        let name = |value: &str| {
+            let cli = Cli::try_parse_from(["lumi", "apply", "--node-name", value]).unwrap();
+            let Some(Command::Apply(args)) = cli.command else {
+                panic!("apply");
+            };
+            edit_settings(&context, &args).unwrap().network.node_name
+        };
+        assert_eq!(name("auto"), "radxa-x4");
+        assert_eq!(name("nas"), "nas");
     }
 
     #[test]
