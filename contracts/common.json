@@ -1,0 +1,6 @@
+{
+  "summary": "Offering attributes that an offering of any contract may carry.",
+  "attributes": {
+    "exec.device": {"required": false, "pattern": "gpu|cpu"}
+  }
+}

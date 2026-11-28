@@ -2,8 +2,9 @@
 
 usage: home-native-sync.py SDK_CHECKOUT [--check]
 
-The SDK owns proto/home_native/v2/home_native.proto and the contract files
-contracts/<id>.json. Lumi keeps verbatim copies, and home-native.lock records
+The SDK owns proto/home_native/v2/home_native.proto, the contract files
+contracts/<id>.json, and contracts/common.json, which lists the attributes
+that an offering of any contract may carry. Lumi keeps verbatim copies, and home-native.lock records
 their SHA-256 values and the SDK revision they came from. The rpc tests check
 the server against the copied contract files, and the copies against the lock.
 
@@ -19,13 +20,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PROTO = "proto/home_native/v2/home_native.proto"
+COMMON = "contracts/common.json"
 LOCK = "home-native.lock"
 
 
 def files(root):
     """The synced files under root, as sorted relative paths."""
     contracts = sorted(p.relative_to(root).as_posix() for p in root.glob("contracts/hn.*/*.json"))
-    return contracts + [PROTO]
+    common = [COMMON] if (root / COMMON).is_file() else []
+    return contracts + common + [PROTO]
 
 
 def revision(sdk):
