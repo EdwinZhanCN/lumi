@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck installer/install.sh
+      - run: shellcheck installer/install.sh docker/entrypoint.sh docker/smoke.sh
       - name: Check the worker
         working-directory: installer
         run: npx --yes wrangler@4 deploy --dry-run --outdir dist

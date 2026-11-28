@@ -1890,7 +1890,7 @@ dependencies = [
 
 [[package]]
 name = "lumi"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "clap",
  "crossterm",
@@ -1921,7 +1921,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-config"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "thiserror 2.0.18",
@@ -1930,7 +1930,7 @@ dependencies = [
 
 [[package]]
 name = "lumi-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "half",
  "hnswlib-rs",
@@ -1951,7 +1951,7 @@ dependencies = [
 
 [[package]]
 name = "lumid"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "jsonschema",
  "lumi-config",

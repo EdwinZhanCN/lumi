@@ -143,7 +143,8 @@ struct ApplyArgs {
     /// The download source: cn (hf-mirror.com) or other (huggingface.co).
     #[arg(long)]
     region: Option<String>,
-    /// The inference runtime: cpu, metal, cuda, or vulkan.
+    /// The inference runtime: cpu, metal, cuda, vulkan, or auto, the one
+    /// lumi recommends for this machine.
     #[arg(long)]
     runtime: Option<String>,
     #[arg(long, value_name = "DIR")]
@@ -566,10 +567,16 @@ fn edit_settings(context: &Context, args: &ApplyArgs) -> Result<Settings, Error>
         };
     }
     if let Some(runtime) = &args.runtime {
-        let backend: Backend = runtime
-            .parse()
-            .map_err(|_| Error::Invalid(format!("unknown runtime {runtime}")))?;
         let options = system::runtime_options(&context.system);
+        // auto chooses again on every apply, so a machine that gains or loses
+        // a GPU driver moves to the runtime it now supports.
+        let backend: Backend = if runtime == "auto" {
+            system::default_runtime(&options)
+        } else {
+            runtime
+                .parse()
+                .map_err(|_| Error::Invalid(format!("unknown runtime {runtime}")))?
+        };
         match options.iter().find(|option| option.backend == backend) {
             Some(option) if option.available() => settings.runtime = backend,
             Some(option) => {
@@ -837,6 +844,13 @@ async fn update_command(
     no_wait: bool,
 ) -> Result<(), Error> {
     let text = context.lang.text();
+    // The container image sets LUMI_CONTAINER. Binaries replaced inside a
+    // container are lost when it is recreated, so the image is what updates.
+    if !check && std::env::var_os("LUMI_CONTAINER").is_some() {
+        return Err(Error::Invalid(
+            "this lumi runs from a container image; pull a newer image instead".into(),
+        ));
+    }
     let install = update::Install::current()?;
     install.clean();
     let source = update::Source::new(update::base_url())?;
@@ -972,6 +986,41 @@ mod tests {
         assert_eq!(version.as_deref(), Some("v0.1.0"));
         assert!(yes);
         assert!(Cli::try_parse_from(["lumi", "update", "--check", "--yes"]).is_err());
+    }
+
+    #[test]
+    fn auto_runtime_is_the_recommended_one() {
+        let root = std::env::temp_dir().join(format!("lumi-cli-auto-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let context = |os, arch, nvidia| Context {
+            home: Home::locate(Some(root.clone())).unwrap(),
+            lang: Lang::En,
+            system: System {
+                os,
+                arch,
+                memory: None,
+                host_name: None,
+                nvidia,
+                vulkan: true,
+            },
+        };
+        let runtime = |context: &Context, value: &str| {
+            let cli = Cli::try_parse_from(["lumi", "apply", "--runtime", value]).unwrap();
+            let Some(Command::Apply(args)) = cli.command else {
+                panic!("apply");
+            };
+            edit_settings(context, &args).map(|settings| settings.runtime)
+        };
+        let gpu = context("linux", "x86_64", true);
+        assert_eq!(runtime(&gpu, "auto").unwrap(), Backend::Cuda);
+        let plain = context("linux", "x86_64", false);
+        assert_eq!(runtime(&plain, "auto").unwrap(), Backend::Cpu);
+        // Vulkan is experimental, so auto never picks it, but it can be named.
+        assert_eq!(runtime(&plain, "vulkan").unwrap(), Backend::Vulkan);
+        assert!(runtime(&plain, "cuda").is_err());
+        assert!(runtime(&plain, "gpu").is_err());
+        let mac = context("macos", "aarch64", false);
+        assert_eq!(runtime(&mac, "auto").unwrap(), Backend::Metal);
     }
 
     #[test]

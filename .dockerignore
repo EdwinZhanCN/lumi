@@ -1,0 +1,4 @@
+# The image is built from release tarballs in dist/ (docker/README.md).
+*
+!dist/lumi-*-unknown-linux-gnu.tar.gz
+!docker/entrypoint.sh
