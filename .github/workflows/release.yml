@@ -1,10 +1,11 @@
 name: Release
 
 # Pushing a tag such as v0.1.0 builds lumi and lumid for every platform,
-# updates the previous release to the new build on each platform, publishes a
-# GitHub release, then installs it through lumi.lumilio.org on each platform
+# updates the previous release to the new build on each platform, runs the
+# container image on amd64 and arm64, publishes a GitHub release and the
+# image, then installs the release through lumi.lumilio.org on each platform
 # and runs a model. Running the workflow by hand builds and tests the update
-# for the crate version without publishing.
+# and the image for the crate version without publishing.
 on:
   push:
     tags: ["v*"]
@@ -224,8 +225,33 @@ jobs:
           if (-not ((lumi --lang en update --yes) -match "Up to date")) { throw "not up to date" }
           lumi stop
 
+  # The container image, built from the Linux tarballs, runs Person
+  # Recognition on each architecture before anything is published.
+  image-smoke:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lumi-*-unknown-linux-gnu
+          path: dist
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the image
+        run: |
+          docker buildx build --platform "linux/${{ matrix.arch }}" --load \
+            -t lumi:smoke -f docker/Dockerfile .
+      - run: docker/smoke.sh lumi:smoke
+
   publish:
-    needs: [build, update]
+    needs: [build, update, image-smoke]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     permissions:
@@ -254,9 +280,47 @@ jobs:
           \`\`\`powershell
           irm https://lumi.lumilio.org/install.ps1 | iex
           \`\`\`
+
+          Run on Linux with Docker (amd64, arm64; CPU, CUDA, or Vulkan):
+
+          \`\`\`sh
+          docker pull ghcr.io/edwinzhancn/lumi:${TAG#v}
+          \`\`\`
+
+          See [docker/README.md](https://github.com/EdwinZhanCN/lumi/blob/$TAG/docker/README.md).
           EOF
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "lumi $TAG" \
             --notes-file notes.md lumi-* SHA256SUMS
+
+  image:
+    needs: [publish, image-smoke]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lumi-*-unknown-linux-gnu
+          path: dist
+          merge-multiple: true
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Build and push the image
+        run: |
+          repository="ghcr.io/edwinzhancn/lumi"
+          docker buildx build --platform linux/amd64,linux/arm64 -f docker/Dockerfile \
+            -t "$repository:${TAG#v}" -t "$repository:latest" --push .
+          docker buildx imagetools inspect "$repository:${TAG#v}"
 
   verify:
     needs: publish
