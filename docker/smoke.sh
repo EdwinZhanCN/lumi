@@ -58,12 +58,14 @@ docker run --rm -e LUMI_RUNTIME=cuda "$image" >/dev/null 2>&1 || status=$?
 [ "$status" != 0 ] || fail "cuda without an NVIDIA driver started"
 
 docker volume create "$volume" >/dev/null
-docker run -d --name "$name" -v "$volume:/lumi" \
+docker run -d --name "$name" --hostname Smoke-Host -v "$volume:/lumi" \
     -e LUMI_CAPABILITIES=face -e LUMI_DISCOVERY=off \
     "$image" >/dev/null
 state="$(wait_ready)"
 [ "$state" = "yunet-sface ready cpu" ] || fail "unexpected models: $state"
-docker logs "$name" 2>&1 | grep -q "^lumi: runtime cpu" || fail "the runtime is not logged"
+docker logs "$name" 2>&1 | grep -q "^lumi: runtime cpu$" || fail "the runtime is not logged"
+docker exec "$name" grep -q '^node_name = "smoke-host"$' /lumi/lumi.toml \
+    || fail "the node is not named after the host"
 
 status=0
 docker exec "$name" lumi update --yes >/dev/null 2>&1 || status=$?

@@ -134,7 +134,9 @@ pub fn plan(home: &Home, settings: Settings, system: &System) -> Result<Plan, Er
         });
     }
     let on_lan = |settings: &Settings| !settings.network.inference_addr.ip().is_loopback();
-    if on_lan(&settings) && !previous.as_ref().is_some_and(on_lan) {
+    // A container has no host firewall prompt.
+    let container = std::env::var_os("LUMI_CONTAINER").is_some();
+    if !container && on_lan(&settings) && !previous.as_ref().is_some_and(on_lan) {
         checks.push(Check::Firewall);
     }
     Ok(Plan {

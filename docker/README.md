@@ -23,7 +23,6 @@ services:
     # gpus: all
     # Intel or AMD with Vulkan (experimental):
     # devices: [/dev/dri]
-    # group_add: [render]
     # environment:
     #   LUMI_RUNTIME: vulkan
 
@@ -39,7 +38,7 @@ Without host networking, publish port 50051 and point Lumilio Photos at
 
 ## Environment
 
-The entrypoint passes these to `lumi apply` on every start. The first four
+The entrypoint passes these to `lumi apply` on every start. The first five
 rows of the table below always apply, with their defaults when unset; the
 others apply only when set. Change a setting in the environment: a change
 made with `docker exec <container> lumi apply` to something the entrypoint
@@ -51,10 +50,10 @@ applies lasts only until the next start.
 | `LUMI_RUNTIME` | `auto` | `auto`, `cpu`, `cuda`, or `vulkan`. `auto` is CUDA when the NVIDIA driver is visible, otherwise CPU. Vulkan is experimental, so `auto` never chooses it. |
 | `LUMI_DISCOVERY` | `on` | mDNS advertisement: `on` or `off`. |
 | `LUMI_INFERENCE_ADDR` | `0.0.0.0:50051` | The Home Native address. |
+| `LUMI_NODE_NAME` | `auto` | The name the node advertises. `auto` derives it from the host name on every start; with host networking that is the host's name. |
 | `LUMI_SIGLIP_MODEL` | `siglip2-base-patch16-224` | Or `siglip2-so400m-patch14-384`. Changing it changes the embedding space, so Lumilio Photos rebuilds its semantic index. |
 | `LUMI_BIOCLIP_DATASET` | `TreeOfLife200MCore` | The BioCLIP label set. |
 | `LUMI_REGION` | `cn` when `TZ` is a mainland China zone, otherwise `other` | `cn` downloads from hf-mirror.com, `other` from huggingface.co. |
-| `LUMI_NODE_NAME` | the host name | The name the node advertises. |
 
 The control API listens on `127.0.0.1:50052` inside the container (on the
 host with host networking) and serves `lumi status`, `lumi logs`, and
@@ -65,13 +64,12 @@ host with host networking) and serves `lumi status`, `lumi logs`, and
 - **NVIDIA.** Install the NVIDIA Container Toolkit and add `gpus: all`. The
   toolkit provides `libcuda` from the host driver; the image carries no CUDA
   runtime. The log line `lumi: runtime cuda` confirms the choice.
-- **Intel and AMD (Vulkan, experimental).** Add `devices: [/dev/dri]`,
-  `group_add: [render]`, and `LUMI_RUNTIME: vulkan`. The entrypoint logs the
-  Vulkan devices it finds. A warning that the only device is a CPU means the
-  GPU was not passed in and Mesa fell back to llvmpipe. The image has no
-  `render` group of its own, so when the name does not resolve, give the
-  host's group ID instead, as `getent group render` prints it, for example
-  `group_add: ["993"]`.
+- **Intel and AMD (Vulkan, experimental).** Add `devices: [/dev/dri]` and
+  `LUMI_RUNTIME: vulkan`. lumid runs as root in the container, so it opens
+  the device without the host's `render` group. The entrypoint logs the
+  Vulkan devices it finds, for example an `INTEGRATED_GPU` beside Mesa's
+  `llvmpipe` CPU device. A warning that the only device is a CPU means the
+  GPU was not passed in.
 
 ## Updates
 
