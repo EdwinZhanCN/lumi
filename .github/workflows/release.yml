@@ -130,23 +130,6 @@ jobs:
           done
           cat "$RUNNER_TEMP/site.log"
           exit 1
-      - name: Start the local site
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Start-Process python -ArgumentList '-m', 'http.server', '8787', '--bind', '127.0.0.1' `
-            -WorkingDirectory $env:SITE -WindowStyle Hidden `
-            -RedirectStandardOutput "$env:RUNNER_TEMP\site.log" -RedirectStandardError "$env:RUNNER_TEMP\site.err"
-          foreach ($attempt in 1..30) {
-            try {
-              (Invoke-WebRequest -UseBasicParsing "$env:LUMI_DOWNLOAD_BASE/latest").Content
-              exit 0
-            } catch {
-              Start-Sleep 1
-            }
-          }
-          Get-Content "$env:RUNNER_TEMP\site.err"
-          exit 1
       - name: Update the previous release
         if: runner.os != 'Windows'
         shell: bash
@@ -195,6 +178,22 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          # In the same step as its use: Windows ends a step's processes with it.
+          Start-Process python -ArgumentList '-m', 'http.server', '8787', '--bind', '127.0.0.1' `
+            -WorkingDirectory $env:SITE -WindowStyle Hidden `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\site.log" -RedirectStandardError "$env:RUNNER_TEMP\site.err"
+          function Test-Site {
+            foreach ($attempt in 1..30) {
+              try {
+                return (Invoke-WebRequest -UseBasicParsing "$env:LUMI_DOWNLOAD_BASE/latest").Content
+              } catch {
+                Start-Sleep 1
+              }
+            }
+            Get-Content "$env:RUNNER_TEMP\site.err"
+            throw "the local site does not answer"
+          }
+          Test-Site
           # install.ps1 runs in this scope and sets its own variables, such
           # as $base, so keep the local site in an unusual name.
           $localSite = $env:LUMI_DOWNLOAD_BASE
@@ -214,8 +213,9 @@ jobs:
             Expand-Archive "dist\$env:NAME.zip" $env:RUNNER_TEMP -Force
             Copy-Item "$env:RUNNER_TEMP\$env:NAME\lumi.exe" "$HOME\.lumi\bin\lumi.exe" -Force
           }
+          Test-Site
           lumi --lang en update --yes
-          if ($LASTEXITCODE -ne 0) { lumi logs -n 50; exit 1 }
+          if ($LASTEXITCODE -ne 0) { lumi logs -n 50; Get-Content "$env:RUNNER_TEMP\site.err"; exit 1 }
           $version = $env:TAG.Substring(1)
           if ((lumi --version) -ne "lumi $version") { throw "wrong lumi version" }
           if ((lumid --version) -ne "lumid $version") { throw "wrong lumid version" }

@@ -230,7 +230,16 @@ impl Source {
 
     async fn get(&self, path: &str) -> Result<Vec<u8>, Error> {
         let url = format!("{}/{path}", self.base);
-        let failed = |err: reqwest::Error| Error::Update(format!("cannot download {url}: {err}"));
+        let failed = |err: reqwest::Error| {
+            // reqwest says only "error sending request"; the cause is below.
+            let mut message = format!("cannot download {url}: {err}");
+            let mut source = std::error::Error::source(&err);
+            while let Some(cause) = source {
+                message.push_str(&format!(": {cause}"));
+                source = cause.source();
+            }
+            Error::Update(message)
+        };
         let response = self
             .client
             .get(&url)
