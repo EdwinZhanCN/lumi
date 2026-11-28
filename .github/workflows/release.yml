@@ -95,6 +95,7 @@ jobs:
     env:
       NAME: lumi-${{ matrix.target }}
       LUMI_DOWNLOAD_BASE: http://127.0.0.1:8787
+      NO_PROXY: 127.0.0.1,localhost
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,7 +108,7 @@ jobs:
         with:
           name: ${{ env.NAME }}
           path: dist
-      - name: Serve the new build as a local site
+      - name: Lay out the new build as a local site
         shell: bash
         run: |
           version="$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/lumi/Cargo.toml | head -n 1)"
@@ -117,11 +118,39 @@ jobs:
           cp dist/* "$site/download/v$version/"
           printf 'v%s\n' "$version" > "$site/latest"
           echo "SITE=$site" >> "$GITHUB_ENV"
+      - name: Start the local site
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          cd "$SITE"
+          nohup python -m http.server 8787 --bind 127.0.0.1 > "$RUNNER_TEMP/site.log" 2>&1 &
+          for _ in $(seq 30); do
+            curl -fsS "$LUMI_DOWNLOAD_BASE/latest" && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/site.log"
+          exit 1
+      - name: Start the local site
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process python -ArgumentList '-m', 'http.server', '8787', '--bind', '127.0.0.1' `
+            -WorkingDirectory $env:SITE -WindowStyle Hidden `
+            -RedirectStandardOutput "$env:RUNNER_TEMP\site.log" -RedirectStandardError "$env:RUNNER_TEMP\site.err"
+          foreach ($attempt in 1..30) {
+            try {
+              (Invoke-WebRequest -UseBasicParsing "$env:LUMI_DOWNLOAD_BASE/latest").Content
+              exit 0
+            } catch {
+              Start-Sleep 1
+            }
+          }
+          Get-Content "$env:RUNNER_TEMP\site.err"
+          exit 1
       - name: Update the previous release
         if: runner.os != 'Windows'
         shell: bash
         run: |
-          (cd "$SITE" && python -m http.server 8787 --bind 127.0.0.1 >/dev/null 2>&1 &)
           curl -fsSL https://lumi.lumilio.org/install.sh | LUMI_DOWNLOAD_BASE= sh
           export PATH="$HOME/.lumi/bin:$PATH"
           lumi --version
@@ -135,6 +164,7 @@ jobs:
             tar -xzf "dist/$NAME.tar.gz" -C "$RUNNER_TEMP"
             cp "$RUNNER_TEMP/$NAME/lumi" "$HOME/.lumi/bin/lumi"
           fi
+          curl -fsS "$LUMI_DOWNLOAD_BASE/latest"
           lumi --lang en update --yes || { lumi logs -n 50; exit 1; }
           test "$(lumi --version)" = "lumi ${TAG#v}"
           test "$(lumid --version)" = "lumid ${TAG#v}"
@@ -165,12 +195,12 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Start-Process python -ArgumentList '-m', 'http.server', '8787', '--bind', '127.0.0.1' `
-            -WorkingDirectory $env:SITE -WindowStyle Hidden
-          $base = $env:LUMI_DOWNLOAD_BASE
+          # install.ps1 runs in this scope and sets its own variables, such
+          # as $base, so keep the local site in an unusual name.
+          $localSite = $env:LUMI_DOWNLOAD_BASE
           $env:LUMI_DOWNLOAD_BASE = $null
           irm https://lumi.lumilio.org/install.ps1 | iex
-          $env:LUMI_DOWNLOAD_BASE = $base
+          $env:LUMI_DOWNLOAD_BASE = $localSite
           $env:Path = "$HOME\.lumi\bin;$env:Path"
           lumi --version
           lumid --version

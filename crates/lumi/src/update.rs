@@ -345,8 +345,10 @@ fn unpack(archive: &Path, into: &Path) -> Result<(), Error> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(unix)]
     use std::collections::HashMap;
 
+    #[cfg(unix)]
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     use super::*;
@@ -479,6 +481,7 @@ mod tests {
     }
 
     /// Serves `files` over HTTP until the test ends.
+    #[cfg(unix)]
     async fn serve(files: HashMap<String, Vec<u8>>) -> String {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
