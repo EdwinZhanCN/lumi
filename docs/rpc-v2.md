@@ -81,6 +81,10 @@ offering per contract it serves.
 | [BioCLIP 2](bioclip-2.md) | `hn.classify.image/1` | `classify.domain=species`, `classify.label_set` |
 | [PP-OCRv6 tiny](ocr.md) | `hn.ocr/1` | `ocr.languages` |
 
+Every offering also carries the common attribute `exec.device`: `cpu` for
+the CPU backend, `gpu` for Metal, CUDA, and Vulkan. Clients send work to GPU
+offerings first.
+
 `default_model` marks the default SigLIP 2 offerings. It is required only
 when the node serves both SigLIP 2 models; otherwise the configured SigLIP 2
 model is the default. The face, BioCLIP, and OCR models are always the

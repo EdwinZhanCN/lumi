@@ -65,26 +65,51 @@ fn schema(value: &Value) -> Validator {
     jsonschema::draft202012::new(value).unwrap()
 }
 
+/// The attributes that an offering of any contract may carry.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommonFile {
+    #[allow(dead_code)]
+    summary: String,
+    attributes: BTreeMap<String, AttributeFile>,
+}
+
+fn attribute_rules(
+    attributes: BTreeMap<String, AttributeFile>,
+) -> BTreeMap<String, (bool, Option<Validator>)> {
+    attributes
+        .into_iter()
+        .map(|(key, attribute)| {
+            let pattern = attribute.pattern.map(|pattern| {
+                schema(&json!({"type": "string", "pattern": format!("^(?:{pattern})$")}))
+            });
+            (key, (attribute.required, pattern))
+        })
+        .collect()
+}
+
+fn common_attributes() -> BTreeMap<String, (bool, Option<Validator>)> {
+    let text = fs::read_to_string(workspace().join("contracts/common.json")).unwrap();
+    let file: CommonFile = serde_json::from_str(&text).unwrap();
+    attribute_rules(file.attributes)
+}
+
 fn contract(id: &str) -> Contract {
     let path = workspace().join("contracts").join(format!("{id}.json"));
     let text = fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("{id} has no contract file at {path:?}: {error}"));
     let file: File = serde_json::from_str(&text).unwrap();
     assert_eq!(file.id, id);
+    let mut attributes = attribute_rules(file.attributes);
+    for (key, rule) in common_attributes() {
+        assert!(!attributes.contains_key(&key), "{id} redefines {key}");
+        attributes.insert(key, rule);
+    }
     Contract {
         body: file.request.body,
         params: schema(&file.request.params),
         item: schema(&file.response.schema),
-        attributes: file
-            .attributes
-            .into_iter()
-            .map(|(key, attribute)| {
-                let pattern = attribute.pattern.map(|pattern| {
-                    schema(&json!({"type": "string", "pattern": format!("^(?:{pattern})$")}))
-                });
-                (key, (attribute.required, pattern))
-            })
-            .collect(),
+        attributes,
     }
 }
 
@@ -287,10 +312,17 @@ fn copied_files_match_the_lock() {
         toml::from_str(&fs::read_to_string(root.join("home-native.lock")).unwrap()).unwrap();
     assert!(!lock.sdk_revision.is_empty());
     let mut present = BTreeSet::from(["proto/home_native/v2/home_native.proto".to_owned()]);
-    for directory in fs::read_dir(root.join("contracts")).unwrap() {
-        let directory = directory.unwrap().path();
-        for file in fs::read_dir(&directory).unwrap() {
-            let file = file.unwrap().path();
+    for entry in fs::read_dir(root.join("contracts")).unwrap() {
+        let entry = entry.unwrap().path();
+        let files: Vec<PathBuf> = if entry.is_dir() {
+            fs::read_dir(&entry)
+                .unwrap()
+                .map(|file| file.unwrap().path())
+                .collect()
+        } else {
+            vec![entry]
+        };
+        for file in files {
             present.insert(
                 file.strip_prefix(&root)
                     .unwrap()

@@ -355,6 +355,13 @@ fn offering(
     if contract == EMBED_IMAGE {
         attributes.insert("image.scores".into(), "aesthetic".into());
     }
+    // Clients send work to GPU offerings first. Metal, CUDA, and Vulkan share
+    // the one GPU path.
+    let device = match config.backend {
+        lumi_core::Backend::Cpu => "cpu",
+        _ => "gpu",
+    };
+    attributes.insert("exec.device".into(), device.into());
     let image = contract != EMBED_TEXT;
     Offering {
         contract: contract.into(),
@@ -851,7 +858,13 @@ mod tests {
             "siglip2-base-patch16-224/v1"
         );
         assert_eq!(text.attributes["embedding.dim"], "768");
+        assert_eq!(text.attributes["exec.device"], "cpu");
         assert!(!text.attributes.contains_key("image.scores"));
+
+        let mut metal = base();
+        metal.backend = Backend::Metal;
+        let gpu = offering(&metal, EMBED_TEXT, true, None);
+        assert_eq!(gpu.attributes["exec.device"], "gpu");
 
         let image = offering(&base(), EMBED_IMAGE, false, None);
         assert!(!image.is_default);
@@ -860,7 +873,7 @@ mod tests {
 
         let species = offering(&bioclip(), CLASSIFY_IMAGE, true, Some("TreeOfLife200MCore"));
         assert_eq!(species.accepts, IMAGE_TYPES.map(String::from).to_vec());
-        assert_eq!(species.attributes.len(), 2);
+        assert_eq!(species.attributes.len(), 3);
         assert_eq!(species.attributes["classify.domain"], "species");
         assert_eq!(
             species.attributes["classify.label_set"],
@@ -872,7 +885,7 @@ mod tests {
         ocr.space_id = None;
         let text = offering(&ocr, OCR, true, None);
         assert_eq!(text.accepts, IMAGE_TYPES.map(String::from).to_vec());
-        assert_eq!(text.attributes.len(), 1);
+        assert_eq!(text.attributes.len(), 2);
         assert_eq!(text.attributes["ocr.languages"], lumi_core::ocr::LANGUAGES);
     }
 
