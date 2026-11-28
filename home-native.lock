@@ -1,5 +1,5 @@
 # Written by tools/home-native-sync.py from the Lumen SDK. Do not edit.
-sdk_revision = "b9bb701fd48b"
+sdk_revision = "3e475b1b4719"
 
 [files]
 "contracts/hn.classify.image/1.json" = "3c51e9a85c3a5b122e129b83611d4cc19596af3939a493c5da193fb8e3067af0"
