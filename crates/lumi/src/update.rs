@@ -296,11 +296,16 @@ impl Source {
         std::fs::create_dir_all(&dir).map_err(|source| Error::io(&dir, source))?;
         let path = dir.join(&asset);
         std::fs::write(&path, &archive).map_err(|source| Error::io(&path, source))?;
-        unpack(&path, &dir)?;
-        let root = dir.join(format!("lumi-{target}"));
+        let files = dir.join("files");
+        std::fs::create_dir_all(&files).map_err(|source| Error::io(&files, source))?;
+        unpack(&path, &files)?;
+        let find = |name: &str| {
+            find_file(&files, &exe(name), 3)
+                .ok_or_else(|| Error::Update(format!("{asset} of {tag} holds no {}", exe(name))))
+        };
         let unpacked = Unpacked {
-            lumi: root.join(exe("lumi")),
-            lumid: root.join(exe("lumid")),
+            lumi: find("lumi")?,
+            lumid: find("lumid")?,
             dir,
         };
         for (name, path) in [("lumi", &unpacked.lumi), ("lumid", &unpacked.lumid)] {
@@ -339,29 +344,25 @@ fn verify(archive: &[u8], checksum: &[u8], asset: &str) -> Result<(), Error> {
     }
 }
 
-/// Unpacks with the tools the installers use: tar, or Expand-Archive on
-/// Windows.
-fn unpack(archive: &Path, into: &Path) -> Result<(), Error> {
-    let mut command = if cfg!(windows) {
-        let quote = |path: &Path| path.display().to_string().replace('\'', "''");
-        let mut command = Command::new("powershell");
-        command.args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            &format!(
-                "$ProgressPreference = 'SilentlyContinue'; Expand-Archive -LiteralPath '{}' -DestinationPath '{}' -Force",
-                quote(archive),
-                quote(into)
-            ),
-        ]);
-        command
+/// The tar that unpacks a release. On Windows that is the bsdtar in
+/// System32, which reads zip; a GNU tar earlier in `PATH`, such as Git's,
+/// does not.
+fn tar() -> Command {
+    if cfg!(windows) {
+        let root = std::env::var_os("SystemRoot")
+            .map_or_else(|| PathBuf::from(r"C:\Windows"), PathBuf::from);
+        Command::new(root.join("System32").join("tar.exe"))
     } else {
-        let mut command = Command::new("tar");
-        command.arg("-xzf").arg(archive).arg("-C").arg(into);
-        command
-    };
-    let output = command
+        Command::new("tar")
+    }
+}
+
+fn unpack(archive: &Path, into: &Path) -> Result<(), Error> {
+    let output = tar()
+        .arg("-xf")
+        .arg(archive)
+        .arg("-C")
+        .arg(into)
         .output()
         .map_err(|source| Error::io(archive, source))?;
     if output.status.success() {
@@ -373,6 +374,24 @@ fn unpack(archive: &Path, into: &Path) -> Result<(), Error> {
             String::from_utf8_lossy(&output.stderr).trim()
         )))
     }
+}
+
+/// The first file named `name` in `dir`, looking `depth` directories down.
+fn find_file(dir: &Path, name: &str, depth: usize) -> Option<PathBuf> {
+    let path = dir.join(name);
+    if path.is_file() {
+        return Some(path);
+    }
+    if depth == 0 {
+        return None;
+    }
+    let mut dirs: Vec<PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.is_dir())
+        .collect();
+    dirs.sort();
+    dirs.iter().find_map(|dir| find_file(dir, name, depth - 1))
 }
 
 #[cfg(test)]
@@ -509,6 +528,45 @@ mod tests {
             std::fs::read_to_string(install.path("lumid")).unwrap(),
             "old"
         );
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// A zip on Windows, as the release makes it there, and a gzipped tar
+    /// elsewhere.
+    #[test]
+    fn unpacks_a_release_archive_and_finds_its_binaries() {
+        let dir = temp_dir("unpack");
+        let target = TARGET;
+        let root = dir.join("build").join(format!("lumi-{target}"));
+        std::fs::create_dir_all(&root).unwrap();
+        for name in BINARIES {
+            std::fs::write(root.join(exe(name)), name).unwrap();
+        }
+        let archive = dir.join(asset_name(target));
+        let mut command = tar();
+        if cfg!(windows) {
+            command.arg("-a").arg("-cf");
+        } else {
+            command.arg("-czf");
+        }
+        let status = command
+            .arg(&archive)
+            .arg("-C")
+            .arg(dir.join("build"))
+            .arg(format!("lumi-{target}"))
+            .status()
+            .unwrap();
+        assert!(status.success());
+
+        let into = dir.join("files");
+        std::fs::create_dir_all(&into).unwrap();
+        unpack(&archive, &into).unwrap();
+        for name in BINARIES {
+            let found = find_file(&into, &exe(name), 3).unwrap();
+            assert_eq!(std::fs::read_to_string(found).unwrap(), name);
+        }
+        assert_eq!(find_file(&into, "nothing", 3), None);
+        assert!(unpack(&dir.join("missing.zip"), &into).is_err());
         std::fs::remove_dir_all(dir).unwrap();
     }
 

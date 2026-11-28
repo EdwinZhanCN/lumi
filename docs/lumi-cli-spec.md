@@ -326,7 +326,7 @@ TUI 里点"应用"和执行 `lumi apply`，走的是同一个流程：
 - **来源：** 和安装脚本相同，默认 `https://lumi.lumilio.org`，`LUMI_DOWNLOAD_BASE` 可以改。`/latest` 返回最新 tag，`/download/<tag>/lumi-<target>.tar.gz`（Windows 是 `.zip`）是安装包，旁边有 `.sha256`。`<target>` 是编译 lumi 时的 Rust target。
 - **何时更新：** lumi 或 lumid 比最新版本旧时才更新，所以不加参数不会降级。`--version <tag>` 安装指定版本，可以是旧版本。`--check` 只显示版本，不安装。
 - **步骤：**
-  1. 下载到 `~/.lumi/update/<tag>/`，校验 sha256，用 tar（Windows 用 Expand-Archive）解包。
+  1. 下载到 `~/.lumi/update/<tag>/`，校验 sha256，用 tar 解包（Windows 用系统自带、能读 zip 的 `tar.exe`），在解包出的目录里找两个二进制。
   2. 运行解包出的 `lumi --version` 和 `lumid --version`，版本必须等于 tag，否则什么都不装。
   3. 两个二进制先复制到 lumi 所在目录，命名为 `<binary>.new`，保证后面替换时只是同一磁盘上的 rename。
   4. 拿到 home 锁。lumid 在运行时先停止，把 `lumid` 改名为 `lumid.old`，再把 `lumid.new` 改名为 `lumid`，然后启动并等它应答。
