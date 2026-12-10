@@ -211,18 +211,22 @@ async fn prepare(state: Arc<State>, downloader: Option<Arc<Downloader>>, model: 
     }
     state.model_phase(&model.id, ModelPhase::Loading, None, None);
     let id = model.id.clone();
-    let loading = state.clone();
-    let result = tokio::task::spawn_blocking(move || {
-        let mut loaded = models::Loaded::load(&model)?;
-        loading.model_phase(&model.id, ModelPhase::WarmingUp, None, None);
-        loaded.warmup()?;
-        Ok::<_, Box<dyn std::error::Error + Send + Sync>>(loaded.start(model.clone(), 16)?)
-    })
-    .await;
+    let warming = state.clone();
+    let warming_id = id.clone();
+    let started = models::Worker::start(model, 16, move || {
+        warming.model_phase(&warming_id, ModelPhase::WarmingUp, None, None)
+    });
+    let result = match started {
+        Ok(worker) => match worker.await {
+            Ok(Ok(worker)) => Ok(worker),
+            Ok(Err(err)) => Err(download::error_chain(&err)),
+            Err(_) => Err("the model thread stopped".to_owned()),
+        },
+        Err(err) => Err(format!("cannot start the model thread: {err}")),
+    };
     match result {
-        Ok(Ok(worker)) => state.model_phase(&id, ModelPhase::Ready, None, Some(worker)),
-        Ok(Err(err)) => state.model_phase(&id, ModelPhase::Failed, Some(err.to_string()), None),
-        Err(err) => state.model_phase(&id, ModelPhase::Failed, Some(err.to_string()), None),
+        Ok(worker) => state.model_phase(&id, ModelPhase::Ready, None, Some(worker)),
+        Err(message) => state.model_phase(&id, ModelPhase::Failed, Some(message), None),
     }
 }
 

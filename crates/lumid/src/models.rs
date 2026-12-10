@@ -177,7 +177,7 @@ impl Worker {
     }
 }
 
-pub enum Loaded {
+enum Loaded {
     Base(Siglip2Base),
     So400m(Siglip2So400m),
     Face(YuNetSFace),
@@ -186,7 +186,7 @@ pub enum Loaded {
 }
 
 impl Loaded {
-    pub fn load(config: &ConfiguredModel) -> Result<Self, Error> {
+    fn load(config: &ConfiguredModel) -> Result<Self, Error> {
         match config.id.as_str() {
             MODEL_ID => Siglip2Base::load(&config.manifest, config.backend).map(Self::Base),
             SO400M_MODEL_ID => {
@@ -204,7 +204,7 @@ impl Loaded {
         }
     }
 
-    pub fn warmup(&mut self) -> Result<(), Error> {
+    fn warmup(&mut self) -> Result<(), Error> {
         fn warm<const DIM: usize>(model: &mut Siglip2<DIM>) -> Result<(), Error> {
             model.encode_text("warmup")?;
             model.encode_image_tensor(&vec![0.0; 3 * model.image_size().pow(2)])?;
@@ -221,16 +221,24 @@ impl Loaded {
         }
     }
 
-    pub fn start(self, config: ConfiguredModel, queue_capacity: usize) -> std::io::Result<Worker> {
+    /// Serves the queue of a warm model on the current thread, after sending
+    /// its handle through `ready`.
+    fn serve(
+        self,
+        config: ConfiguredModel,
+        queue_capacity: usize,
+        ready: oneshot::Sender<Result<Worker, Error>>,
+    ) {
         let permits = Arc::new(Semaphore::new(queue_capacity));
-        // The classifier batches its blocking callers itself, so it needs no
-        // model thread.
+        // The classifier batches its blocking callers on its own thread, so
+        // this thread has nothing left to do.
         let model = match self {
             Self::Species(classifier) => {
-                return Ok(Worker {
+                let _ = ready.send(Ok(Worker {
                     permits,
                     runner: Runner::Classifier(Arc::new(classifier)),
-                });
+                }));
+                return;
             }
             model => model,
         };
@@ -240,23 +248,55 @@ impl Loaded {
             Self::Face(_) | Self::Ocr(_) | Self::Species(_) => None,
         };
         let (tx, rx) = sync_channel(queue_capacity);
-        std::thread::Builder::new()
-            .name(config.id.clone())
-            .spawn(move || match model {
-                Self::Base(model) => start_siglip2(model, config, rx, BASE_GPU_IN_FLIGHT),
-                Self::So400m(model) => start_siglip2(model, config, rx, SO400M_GPU_IN_FLIGHT),
-                Self::Face(mut model) => run_detector(rx, "a face image", |bytes| {
-                    model.recognize(bytes).map(Output::Faces)
-                }),
-                Self::Ocr(mut model) => run_detector(rx, "an image with text", |bytes| {
-                    model.recognize(bytes).map(Output::TextRegions)
-                }),
-                Self::Species(_) => unreachable!("the classifier runs on its callers' threads"),
-            })?;
-        Ok(Worker {
+        let worker = Worker {
             permits,
             runner: Runner::Queue { tx, image_size },
-        })
+        };
+        if ready.send(Ok(worker)).is_err() {
+            return;
+        }
+        match model {
+            Self::Base(model) => start_siglip2(model, config, rx, BASE_GPU_IN_FLIGHT),
+            Self::So400m(model) => start_siglip2(model, config, rx, SO400M_GPU_IN_FLIGHT),
+            Self::Face(mut model) => run_detector(rx, "a face image", |bytes| {
+                model.recognize(bytes).map(Output::Faces)
+            }),
+            Self::Ocr(mut model) => run_detector(rx, "an image with text", |bytes| {
+                model.recognize(bytes).map(Output::TextRegions)
+            }),
+            Self::Species(_) => unreachable!("the classifier runs on its own thread"),
+        }
+    }
+}
+
+impl Worker {
+    /// Starts a thread that loads the model, warms it up and then serves its
+    /// queue, and calls `warming_up` between the first two steps. The
+    /// receiver resolves once the model is warm.
+    ///
+    /// The model stays on that one thread because IREE's CUDA driver makes a
+    /// device's context current only on the thread that created the device.
+    pub fn start(
+        config: ConfiguredModel,
+        queue_capacity: usize,
+        warming_up: impl FnOnce() + Send + 'static,
+    ) -> std::io::Result<oneshot::Receiver<Result<Worker, Error>>> {
+        let (ready, worker) = oneshot::channel();
+        std::thread::Builder::new()
+            .name(config.id.clone())
+            .spawn(move || {
+                let loaded = Loaded::load(&config).and_then(|mut loaded| {
+                    warming_up();
+                    loaded.warmup().map(|()| loaded)
+                });
+                match loaded {
+                    Ok(loaded) => loaded.serve(config, queue_capacity, ready),
+                    Err(err) => {
+                        let _ = ready.send(Err(err));
+                    }
+                }
+            })?;
+        Ok(worker)
     }
 }
 

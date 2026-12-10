@@ -57,20 +57,17 @@ impl BioClip2Classifier {
             Backend::Cpu => (build.max_batch, Duration::from_millis(2)),
             Backend::Metal | Backend::Cuda | Backend::Vulkan => (NonZeroUsize::MIN, Duration::ZERO),
         };
-        let device = InferenceDevice::open(backend)?;
         let (vmfb, verified) = build.vmfb.open(root)?;
         drop(verified);
-        let vision = BioClip2Vision::load(&device, &vmfb)?;
-        let dataset = dataset::Dataset::load(root, files)?;
         let batcher = BioClipBatcher::start(
-            vision,
+            move || BioClip2Vision::load(&InferenceDevice::open(backend)?, &vmfb),
             BatchConfig {
                 max_batch_size,
                 queue_capacity: NonZeroUsize::new(32).unwrap(),
                 max_queue_delay,
             },
-        )
-        .map_err(|err| Error::StartWorker(err.to_string()))?;
+        )?;
+        let dataset = dataset::Dataset::load(root, files)?;
         Ok(Self {
             dataset_id: files.id.clone(),
             dataset,

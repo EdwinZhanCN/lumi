@@ -57,11 +57,31 @@ struct Request {
 }
 
 impl BioClipBatcher {
-    pub fn start(model: BioClip2Vision, config: BatchConfig) -> std::io::Result<Self> {
+    /// Starts the worker thread, which loads the encoder with `load` and then
+    /// serves the queue. Returns once the encoder is loaded.
+    ///
+    /// Every IREE call for the encoder must happen on one thread: IREE's CUDA
+    /// driver makes the device's context current only on the thread that
+    /// created the device, so `load` should open the device too.
+    pub fn start(
+        load: impl FnOnce() -> Result<BioClip2Vision, Error> + Send + 'static,
+        config: BatchConfig,
+    ) -> Result<Self, Error> {
         let (sender, receiver) = mpsc::sync_channel(config.queue_capacity.get());
+        let (loaded, result) = mpsc::sync_channel(1);
         thread::Builder::new()
             .name("lumi-bioclip".into())
-            .spawn(move || run(model, receiver, config))?;
+            .spawn(move || match load() {
+                Ok(model) => {
+                    let _ = loaded.send(Ok(()));
+                    run(model, receiver, config);
+                }
+                Err(err) => {
+                    let _ = loaded.send(Err(err));
+                }
+            })
+            .map_err(|err| Error::StartWorker(err.to_string()))?;
+        result.recv().map_err(|_| Error::WorkerStopped)??;
         Ok(Self { sender })
     }
 

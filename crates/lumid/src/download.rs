@@ -420,9 +420,9 @@ fn encode(path: &str) -> String {
     encoded
 }
 
-/// An error with its causes, which carry the useful detail of a request
-/// error.
-fn error_chain(err: &dyn std::error::Error) -> String {
+/// An error with its causes, which carry the useful detail of a request or
+/// inference runtime error.
+pub(crate) fn error_chain(err: &dyn std::error::Error) -> String {
     let mut message = err.to_string();
     let mut source = err.source();
     while let Some(cause) = source {

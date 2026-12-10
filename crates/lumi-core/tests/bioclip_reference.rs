@@ -90,7 +90,6 @@ fn bioclip_dynamic_batching() {
     assert!((8..=pixels.len()).contains(&count));
     let (pixels, reference) = (&pixels[..count], &reference[..count]);
 
-    let device = InferenceDevice::open(backend).unwrap();
     println!("{backend:?}, {count} requests per workload after one warmup call");
 
     let mut accuracy_passed = true;
@@ -102,16 +101,21 @@ fn bioclip_dynamic_batching() {
         (&dynamic, "dynamic max 4", 4, 8),
         (&dynamic, "dynamic max 8", 8, 8),
     ] {
-        let mut encoder = BioClip2Vision::load(&device, model).unwrap();
-        encoder
-            .encode_batch(pixels[..max_batch].as_flattened())
-            .unwrap();
         let config = BatchConfig {
             max_batch_size: max_batch.try_into().unwrap(),
             queue_capacity: clients.try_into().unwrap(),
             max_queue_delay: Duration::from_millis(2),
         };
-        let batcher = BioClipBatcher::start(encoder, config).unwrap();
+        let (model, warmup) = (model.clone(), pixels[..max_batch].as_flattened().to_vec());
+        let batcher = BioClipBatcher::start(
+            move || {
+                let mut encoder = BioClip2Vision::load(&InferenceDevice::open(backend)?, &model)?;
+                encoder.encode_batch(&warmup)?;
+                Ok(encoder)
+            },
+            config,
+        )
+        .unwrap();
         let (elapsed, results) = run_concurrent(&batcher, pixels, clients);
         let mut latencies = Vec::with_capacity(count);
         let mut requests_by_batch_size = BTreeMap::new();
