@@ -120,7 +120,7 @@ pub fn plan(home: &Home, settings: Settings, system: &System) -> Result<Plan, Er
         checks.push(Check::UnsafeCache(settings.cache_dir.clone()));
     }
     if let Some(free) = system::free_space(&settings.cache_dir) {
-        let needed = changes.total.missing;
+        let needed = changes.total.additional;
         if needed > 0 && free < needed + DISK_MARGIN {
             checks.push(Check::DiskFull { needed, free });
         }

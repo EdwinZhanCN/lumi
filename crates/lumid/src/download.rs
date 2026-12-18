@@ -330,6 +330,14 @@ pub async fn ensure(
     let _lock = lock(root)?;
     observer.progress(done, total);
     for (file, target) in &missing {
+        if observer.stopping() {
+            return Err(Error::Stopped);
+        }
+        if let Some(length) = reuse_cached(model, root, file, target).await? {
+            done += length;
+            observer.progress(done, total);
+            continue;
+        }
         let on_bytes = |bytes| observer.progress(done + bytes, total);
         done += downloader
             .fetch(model, file, target, observer, &on_bytes)
@@ -337,6 +345,51 @@ pub async fn ensure(
     }
     observer.progress(done, total);
     Ok(())
+}
+
+/// Only look in sibling revisions of a standard cache directory. Verify the
+/// copied bytes before publishing and keep interrupted HTTP downloads intact.
+async fn reuse_cached(
+    model: &ConfiguredModel,
+    root: &Path,
+    file: &FileRef,
+    target: &Path,
+) -> Result<Option<u64>, Error> {
+    let (Some(parent), Some(size)) = (root.parent(), file.size) else {
+        return Ok(None);
+    };
+    if root.file_name() != Some(model.revision.as_ref())
+        || parent.file_name() != Some(model.id.as_ref())
+    {
+        return Ok(None);
+    }
+    for old in catalog::previous(&model.id, &model.revision) {
+        let source = parent.join(old.revision).join(&file.path);
+        if !tokio::fs::symlink_metadata(&source)
+            .await
+            .is_ok_and(|m| m.is_file() && m.len() == size)
+        {
+            continue;
+        }
+        let dir = target.parent().expect("bundle files have a parent");
+        tokio::fs::create_dir_all(dir).await.map_err(io(dir))?;
+        let tmp = dir.join(format!(".reuse-{}", uuid::Uuid::new_v4()));
+        let valid = matches!(tokio::fs::copy(&source, &tmp).await, Ok(n) if n==size)
+            && hash_prefix(&tmp, size)
+                .await
+                .is_ok_and(|h| format!("{:x}", h.finalize()) == file.sha256);
+        if !valid {
+            remove(&tmp).await?;
+            continue;
+        }
+        if let Err(err) = tokio::fs::rename(&tmp, target).await {
+            remove(&tmp).await?;
+            return Err(io(target)(err));
+        }
+        remove(&part_path(target)).await?;
+        return Ok(Some(size));
+    }
+    Ok(None)
 }
 
 /// Takes the install lock of a bundle directory for as long as the returned

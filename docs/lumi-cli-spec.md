@@ -119,7 +119,7 @@ lumi 在编译时从 `model-repository/*.toml` 生成一份内置目录，因此
 
 另外计入 lumid 进程本身的 0.2 GB 基础内存。
 
-- **磁盘**：数字来自 HF `edvv1n/<model-id>` 仓库 `v1` tag 下的实际文件大小。只计算所选 backend 的 vmfb、公共文件，以及所选的 BioCLIP 数据集。需要在 manifest 的文件引用里加上 `size` 字段，这样 lumi 可以从 `model-repository/` 直接读到。
+- **磁盘**：数字来自 HF `edvv1n/<model-id>` 仓库对应版本 tag 下的实际文件大小。只计算所选 backend 的 vmfb、公共文件，以及所选的 BioCLIP 数据集。需要在 manifest 的文件引用里加上 `size` 字段，这样 lumi 可以从 `model-repository/` 直接读到。
 - **内存**：按二进制单位计算和显示（16 GiB 的系统内存显示为 16 GB，与操作系统一致），表中的 0.5 GB 实际是 512 MB。目前是按权重大小、激活值和 BioCLIP 的 mmap 索引估出来的，以后换成实测的 warmup 后峰值 RSS。用 CUDA 或 Vulkan 时，权重主要放在显存里，界面上把这一项标成"内存 + 显存"。
 - 默认启用：`siglip`（Base）、`face`、`ocr`。
 

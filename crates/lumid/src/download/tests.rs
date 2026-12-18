@@ -463,3 +463,51 @@ fn encodes_url_paths() {
         "encoder/det-800x608-cpu.vmfb"
     );
 }
+
+#[test]
+fn upgrade_reuses_verified_files_and_fetches_same_size_corruption() {
+    let runtime = install();
+    let (mut bundle, _, _) = bundle("upgrade");
+    let manifest = std::fs::read_to_string(&bundle.model.manifest)
+        .unwrap()
+        .replace(catalog::SIGLIP2_BASE, catalog::PP_OCRV6_TINY);
+    let parent = bundle.dir.join(catalog::PP_OCRV6_TINY);
+    let old = parent.join("v1");
+    let new = parent.join("v2");
+    std::fs::create_dir_all(old.join("encoder")).unwrap();
+    std::fs::create_dir_all(&new).unwrap();
+    std::fs::write(old.join("tokenizer.json"), &bundle.tokenizer).unwrap();
+    let corrupt = vec![0u8; bundle.encoder.len()];
+    std::fs::write(old.join("encoder/cpu.vmfb"), &corrupt).unwrap();
+    bundle.model.id = catalog::PP_OCRV6_TINY.into();
+    bundle.model.revision = "v2".into();
+    bundle.model.manifest = new.join("manifest.toml");
+    std::fs::write(&bundle.model.manifest, manifest).unwrap();
+    let path = "/edvv1n/pp-ocrv6-tiny/resolve/v2/v2/encoder/cpu.vmfb";
+    let (server, endpoint) = Server {
+        files: HashMap::from([(path.to_owned(), bundle.encoder.clone())]),
+        ..Default::default()
+    }
+    .start();
+    let downloader = Downloader::new(&Download { endpoint }).unwrap();
+    runtime
+        .block_on(ensure(
+            &bundle.model,
+            Some(&downloader),
+            &Recorder::default(),
+        ))
+        .unwrap();
+    assert_eq!(server.requests(), vec![(path.to_owned(), None)]);
+    assert_eq!(
+        std::fs::read(new.join("tokenizer.json")).unwrap(),
+        bundle.tokenizer
+    );
+    assert_eq!(
+        std::fs::read(new.join("encoder/cpu.vmfb")).unwrap(),
+        bundle.encoder
+    );
+    assert_eq!(
+        std::fs::read(old.join("encoder/cpu.vmfb")).unwrap(),
+        corrupt
+    );
+}

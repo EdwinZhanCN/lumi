@@ -63,7 +63,8 @@ pub struct Bundle {
     pub manifest: &'static str,
 }
 
-pub const BUNDLES: [Bundle; 5] = [
+/// List each model's revisions oldest first. Published entries remain immutable.
+pub const BUNDLES: [Bundle; 6] = [
     Bundle {
         id: SIGLIP2_BASE,
         revision: "v1",
@@ -85,11 +86,30 @@ pub const BUNDLES: [Bundle; 5] = [
         manifest: include_str!("../../../model-repository/pp-ocrv6-tiny-v1.toml"),
     },
     Bundle {
+        id: PP_OCRV6_TINY,
+        revision: "v2",
+        manifest: include_str!("../../../model-repository/pp-ocrv6-tiny-v2.toml"),
+    },
+    Bundle {
         id: BIOCLIP_2,
         revision: "v1",
         manifest: include_str!("../../../model-repository/bioclip-2-v1.toml"),
     },
 ];
+
+pub fn latest(id: &str) -> Option<&'static Bundle> {
+    BUNDLES.iter().rev().find(|bundle| bundle.id == id)
+}
+
+/// Earlier revisions of the same published bundle, newest first.
+pub fn previous<'a>(id: &'a str, revision: &'a str) -> impl Iterator<Item = &'static Bundle> + 'a {
+    BUNDLES
+        .iter()
+        .rev()
+        .filter(move |b| b.id == id)
+        .skip_while(move |b| b.revision != revision)
+        .skip(1)
+}
 
 pub fn bundle(id: &str, revision: &str) -> Option<&'static Bundle> {
     BUNDLES
@@ -103,9 +123,33 @@ mod tests {
     use crate::{Backend, manifest};
 
     #[test]
+    fn ocr_v2_changes_only_cuda_recognition() {
+        let files =
+            |rev| manifest::all_files(bundle(PP_OCRV6_TINY, rev).unwrap().manifest).unwrap();
+        let old = files("v1");
+        let new = files("v2");
+        assert_eq!(old.len(), new.len());
+        let mut changed = Vec::new();
+        for file in new {
+            let prior = old.iter().find(|f| f.path == file.path).unwrap();
+            if prior != &file {
+                changed.push(file.path);
+            }
+        }
+        changed.sort();
+        assert_eq!(
+            changed,
+            [1280, 320, 3200, 640].map(|width| format!("encoder/rec-{width}-cuda.vmfb"))
+        );
+    }
+
+    #[test]
     fn every_model_has_a_bundle_with_sized_files() {
         for info in MODELS {
-            let bundle = bundle(info.id, "v1").expect("bundle");
+            assert!(latest(info.id).is_some());
+        }
+        for bundle in BUNDLES {
+            let info = model(bundle.id).unwrap();
             let table: toml::Table = toml::from_str(bundle.manifest).unwrap();
             assert_eq!(table["model_id"].as_str(), Some(info.id));
             assert_eq!(table.contains_key("default_dataset"), info.datasets);

@@ -74,16 +74,23 @@ match `cv::resize` with `INTER_LINEAR` and `cv::warpPerspective` with
 
 ## Installation
 
-Install the [v1 manifest](../model-repository/pp-ocrv6-tiny-v1.toml) as
-`models/pp-ocrv6-tiny/v1/manifest.toml`, with `dictionary.txt` and the
-referenced files under `models/pp-ocrv6-tiny/v1/encoder/`. Add this entry to
+Lumi 0.1.4 selects v2 for new and regenerated configurations. The v2
+bundle changes only the four CUDA recognition VMFBs. With downloads enabled,
+lumid copies matching files from the adjacent v1 cache after verifying their
+SHA256 checksums. The original v1 directory remains available for rollback.
+After `lumi update`, run `lumi apply` to regenerate the configuration.
+Clients can omit the revision or specify the revision configured on the server.
+
+Install the [v2 manifest](../model-repository/pp-ocrv6-tiny-v2.toml) as
+`models/pp-ocrv6-tiny/v2/manifest.toml`, with `dictionary.txt` and the
+referenced files under `models/pp-ocrv6-tiny/v2/encoder/`. Add this entry to
 a Lumi configuration. OCR has no embedding space.
 
 ```toml
 [[models]]
 id = "pp-ocrv6-tiny"
-revision = "v1"
-manifest = "models/pp-ocrv6-tiny/v1/manifest.toml"
+revision = "v2"
+manifest = "models/pp-ocrv6-tiny/v2/manifest.toml"
 backend = "cpu"
 ```
 
@@ -135,7 +142,7 @@ The CPU VMFBs use IREE 3.14.0 with the CNN flags. Each VMFB contains AArch64
 and x86-64 executables.
 
 ```sh
-out=models/pp-ocrv6-tiny/v1/encoder
+out=models/pp-ocrv6-tiny/v2/encoder
 for mlir in "$work"/*.mlir; do
   model=$(basename "$mlir" .mlir)
   python3 tools/model-build/compile-universal-cpu.py "$mlir" "$out/$model-cpu.vmfb" \
@@ -166,13 +173,23 @@ for mlir in "$work"/*.mlir; do
 done
 ```
 
-For the CUDA VMFBs, use an IREE 3.14.0 compiler with the CUDA target, such as
-the Linux ARM64 wheel in the [CUDA build example](bioclip-2.md#build-the-gpu-vmfbs).
+Use IREE 3.14.0 for the CUDA detector and orientation classifier. For v2
+recognition, set `cuda_fork` to the CUDA-enabled compiler built from
+[EdwinZhanCN/iree at c89eed3](https://github.com/EdwinZhanCN/iree/commit/c89eed3cc1727cf5602177bc45c22aa5ecc137c9).
+This revision distributes the CTC argmax reduction across GPU threads.
 
-```sh
+```bash
 for mlir in "$work"/*.mlir; do
   model=$(basename "$mlir" .mlir)
-  iree-compile "$mlir" --iree-hal-target-device=cuda \
+  case "$model" in
+    *.input) continue ;;
+    rec-*)
+      iree-compile "$mlir" --compile-to=input -o "$work/$model.input.mlir"
+      compiler=("$cuda_fork" "$work/$model.input.mlir" --compile-from=input)
+      ;;
+    *) compiler=(iree-compile "$mlir") ;;
+  esac
+  "${compiler[@]}" --iree-hal-target-device=cuda \
     --iree-cuda-target=sm_80 --iree-cuda-use-ptxas=false \
     $(cat tools/model-build/cnn-gpu.flags) -o "$out/$model-cuda.vmfb"
 done
@@ -197,7 +214,7 @@ results.
 ```sh
 python3 tools/model-build/ocr-reference.py "$det" "$cls" "$rec" reference.json /path/to/images/*.webp
 LUMI_OCR_BACKEND=cpu \
-LUMI_OCR_MANIFEST=$PWD/models/pp-ocrv6-tiny/v1/manifest.toml \
+LUMI_OCR_MANIFEST=$PWD/models/pp-ocrv6-tiny/v2/manifest.toml \
 LUMI_OCR_IMAGES=/path/to/images \
 LUMI_OCR_REFERENCE=$PWD/reference.json \
 cargo test --release -p lumi-core --test ocr_reference -- --ignored --nocapture

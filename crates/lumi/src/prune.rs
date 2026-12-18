@@ -24,9 +24,26 @@ pub struct Candidate {
 
 /// The files in the cache that the settings do not use.
 pub fn candidates(settings: &Settings) -> Vec<Candidate> {
+    candidates_with_config(settings, None)
+}
+
+/// A binary update can leave lumid.toml pinned to an older revision until apply.
+pub fn candidates_with_config(
+    settings: &Settings,
+    current: Option<&lumi_config::Config>,
+) -> Vec<Candidate> {
     let mut found = Vec::new();
     for bundle in catalog::BUNDLES {
         let dir = settings.cache_dir.join(bundle.id).join(bundle.revision);
+        if current.is_some_and(|config| {
+            config.models.iter().any(|model| {
+                model.id == bundle.id
+                    && model.revision == bundle.revision
+                    && model.revision != crate::settings::revision(bundle.id)
+            })
+        }) {
+            continue;
+        }
         if !dir.is_dir() {
             continue;
         }
@@ -149,6 +166,14 @@ mod tests {
         let ocr_manifest = write("pp-ocrv6-tiny/v1/manifest.toml");
         let ocr_part = write("pp-ocrv6-tiny/v1/encoder/det-800x800-cpu.vmfb.part");
 
+        let mut pinned = settings.render();
+        pinned.models[0].id = catalog::PP_OCRV6_TINY.into();
+        pinned.models[0].revision = "v1".into();
+        assert!(
+            !candidates_with_config(&settings, Some(&pinned))
+                .iter()
+                .any(|c| c.path == ocr)
+        );
         let found = candidates(&settings);
         let paths: HashSet<_> = found.iter().map(|c| c.path.clone()).collect();
         assert_eq!(

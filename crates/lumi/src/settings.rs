@@ -268,10 +268,7 @@ impl Settings {
 
 /// The bundle revision that lumi installs for a model.
 pub fn revision(id: &str) -> &'static str {
-    catalog::BUNDLES
-        .iter()
-        .rev()
-        .find(|bundle| bundle.id == id)
+    catalog::latest(id)
         .map(|bundle| bundle.revision)
         .expect("every catalog model has a bundle")
 }
@@ -314,6 +311,11 @@ mod tests {
         let config = settings.render();
         assert_eq!(config.node_name.as_deref(), Some("studio"));
         assert!(config.inference_addr.ip().is_unspecified());
+        assert_eq!(config.models[2].revision, "v2");
+        assert_eq!(
+            config.models[2].manifest,
+            cache_dir().join("pp-ocrv6-tiny/v2/manifest.toml")
+        );
         assert_eq!(config.default_model.as_deref(), Some(catalog::SIGLIP2_BASE));
         assert_eq!(config.download.unwrap().endpoint, "https://hf-mirror.com");
         let ids: Vec<_> = config.models.iter().map(|m| m.id.as_str()).collect();

@@ -121,7 +121,7 @@ pub fn memory_estimate(id: &str, dataset: Option<&str>) -> u64 {
 
 /// The files a model needs on this machine with a backend.
 pub fn required_files(id: &str, backend: Backend, dataset: Option<&str>) -> Vec<FileRef> {
-    let Some(bundle) = catalog::BUNDLES.iter().rev().find(|bundle| bundle.id == id) else {
+    let Some(bundle) = catalog::latest(id) else {
         return Vec::new();
     };
     manifest::required_files(bundle.manifest, &Target::host(backend), dataset).unwrap_or_default()
@@ -132,7 +132,9 @@ pub fn required_files(id: &str, backend: Backend, dataset: Option<&str>) -> Vec<
 pub struct Footprint {
     /// Every file the capability needs.
     pub disk: u64,
-    /// The part of `disk` that is not in the cache yet.
+    /// Additional space needed for downloads and verified local copies.
+    pub additional: u64,
+    /// Estimated network transfer after reusing older revisions.
     pub missing: u64,
     pub memory: u64,
 }
@@ -140,6 +142,7 @@ pub struct Footprint {
 impl std::ops::AddAssign for Footprint {
     fn add_assign(&mut self, other: Self) {
         self.disk += other.disk;
+        self.additional += other.additional;
         self.missing += other.missing;
         self.memory += other.memory;
     }
@@ -156,7 +159,14 @@ pub fn footprint(settings: &Settings, capability: Capability) -> Footprint {
     for file in required_files(id, settings.runtime, dataset) {
         let size = file.size.unwrap_or_default();
         footprint.disk += size;
-        if !installed(&root, &file) {
+        // Estimate by size. The installer verifies hashes before reusing files.
+        if installed(&root, &file) {
+            continue;
+        }
+        footprint.additional += size;
+        if !catalog::previous(id, crate::settings::revision(id))
+            .any(|old| installed(&settings.cache_dir.join(id).join(old.revision), &file))
+        {
             footprint.missing += size;
         }
     }

@@ -815,7 +815,13 @@ fn prune_command(context: &Context, yes: bool) -> Result<(), Error> {
     let Some(settings) = context.saved_settings()? else {
         return Err(Error::Invalid("lumi is not configured yet".into()));
     };
-    let candidates = prune::candidates(&settings);
+    let config_path = context.home.lumid_config();
+    let current = config_path
+        .is_file()
+        .then(|| Config::load(&config_path))
+        .transpose()
+        .map_err(|err| Error::Invalid(err.to_string()))?;
+    let candidates = prune::candidates_with_config(&settings, current.as_ref());
     if candidates.is_empty() {
         println!("Nothing to remove");
         return Ok(());
